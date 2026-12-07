@@ -1,0 +1,25 @@
+node_modules/
+test/build/
+dist/
+__pycache__/
+*.pyc
+
+# your own files never go in the repository
+private/
+PRIVATE_*
+my_profile*.txt
+*.env
+.env*
+credentials*.json
+*.xlsx
+!sample-data/job_search_tracker_template.xlsx
+
+# generated CVs and packs
+*.pdf
+*.aux
+*.log
+*.out
+
+# macOS and local tool settings
+.DS_Store
+.claude/settings.local.json

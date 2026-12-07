@@ -1,0 +1,30 @@
+Revenue Operations Analyst
+Larkmoor Retail - London, United Kingdom (hybrid)
+
+About the role
+You will join a Revenue Operations team of five that supports 60 sales and customer success staff. You will own pipeline reporting and the weekly forecast, and keep Salesforce clean enough that leaders trust the numbers.
+
+What you will do
+- Build and maintain Salesforce reports and dashboards for pipeline, conversion and forecast accuracy.
+- Run the weekly sales forecast with sales managers and explain the changes.
+- Own lead routing and lead scoring rules in Salesforce and HubSpot.
+- Support annual territory planning and quota setting with clear analysis.
+- Write SQL to join CRM, billing and product data for ad hoc analysis.
+- Document processes and train sales teams on new workflows.
+
+Requirements
+- 2+ years of experience in revenue operations, sales operations or a commercial analyst role.
+- Strong Salesforce skills: reports, dashboards and data quality.
+- Experience with HubSpot workflows and lead scoring.
+- Advanced Excel and working SQL.
+- Experience with sales forecasting and pipeline management.
+- Experience with CPQ is required.
+- Clear communication and stakeholder management with senior sales leaders.
+
+Nice to have
+- Tableau or another BI tool.
+- Marketo.
+- Experience with territory planning.
+
+Benefits
+Private healthcare, 25 days of holiday, a pension and a fast-paced, passionate team.

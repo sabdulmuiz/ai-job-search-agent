@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install
+        run: |
+          npm ci
+          npm install -g n8n
+          pip install openpyxl pymupdf
+      - name: Build
+        run: node src/build.mjs
+      - name: Skill lint
+        run: node tools/lint_skills.mjs
+      - name: README assets
+        run: node test/check_readme_assets.mjs
+      - name: Personal-data scan
+        run: node tools/scan_personal.mjs
+      - name: End-to-end tests (live, dry, empty) and unit checks
+        run: |
+          node test/mock_server.mjs > /dev/null 2>&1 &
+          sleep 2
+          N8N=$(npm root -g)/n8n/bin/n8n
+          for mode in live dry empty; do
+            N8N_BIN=$N8N bash test/run_e2e.sh $mode | tee e2e_$mode.log
+            ! grep -E '^FAIL|FAILED' e2e_$mode.log
+          done

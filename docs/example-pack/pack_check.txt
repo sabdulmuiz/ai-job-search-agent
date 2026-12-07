@@ -1,0 +1,26 @@
+PASS answers.md: 'Why this company' has text (254 characters)
+PASS answers.md: 'Why this company' 300-character version (254 characters)
+PASS answers.md: 'Why this company' character counts written and right (stated [254, 254], counted [254, 254])
+PASS answers.md: 'Why this role' has text (284 characters)
+PASS answers.md: 'Why this role' 300-character version (206 characters)
+PASS answers.md: 'Why this role' character counts written and right (stated [284, 206], counted [284, 206])
+PASS answers.md: 'About you' has text (259 characters)
+PASS answers.md: 'About you' 300-character version (220 characters)
+PASS answers.md: 'About you' character counts written and right (stated [259, 220], counted [259, 220])
+PASS answers.md: 'Project example' has text (246 characters)
+PASS answers.md: 'Project example' 300-character version (178 characters)
+PASS answers.md: 'Project example' character counts written and right (stated [246, 178], counted [246, 178])
+PASS cover_letter.md: 168 words (at most 250)
+PASS personal opening: Hi Jordan
+PASS echo: Larkmoor_Revenue_Operations_Analyst_2026-12-07.tex
+PASS echo: answers.md
+PASS echo: cover_letter.md
+PASS echo: outreach.md
+PASS PDF: exactly one page (1)
+PASS PDF: date ranges use a plain hyphen
+PASS PDF: name on one line at the top
+PASS PDF: phone on one line at the top
+PASS PDF: email on one line at the top
+PASS PDF: section order ['Summary', 'Professional Experience', 'Projects', 'Skills', 'Education']
+PASS PDF: no unmapped characters
+PACK RESULT: PASS

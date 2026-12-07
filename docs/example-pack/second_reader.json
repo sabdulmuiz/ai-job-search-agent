@@ -1,0 +1,89 @@
+{
+  "claims": [
+    {
+      "file": "cover_letter.md",
+      "text": "I can start with one month's notice and I am happy to work hybrid from your London office.",
+      "why": "No source states a notice period: the answer bank and the master CV are silent on it."
+    },
+    {
+      "file": "answers.md",
+      "text": "I found that most of the error came from stale opportunities and stages used in different ways.",
+      "why": "The master CV says records were cleaned and sellers trained on new stages, but no source says what caused most of the forecast error."
+    },
+    {
+      "file": "cover_letter.md",
+      "text": "In three quarters the forecast error fell from 18% to 7%, mostly by fixing stage definitions and cleaning 30,000 records rather than by adding reports.",
+      "why": "The 18% to 7% and the 30,000 records are in the master CV; that the fall came mostly from them, rather than from reports, is not."
+    }
+  ],
+  "must_haves": [
+    {
+      "requirement": "2+ years in revenue operations, sales operations or a commercial analyst role",
+      "where": "CV: Sales Operations Analyst, Example Data Co (Mar 2023 - Present); Commercial Analyst, Example Exports"
+    },
+    {
+      "requirement": "Salesforce: reports, dashboards and data quality",
+      "where": "CV: Example Data Co, 14 Salesforce dashboards and reports; CRM data quality 71% to 96%"
+    },
+    {
+      "requirement": "HubSpot workflows and lead scoring",
+      "where": "CV: Example Data Co, lead scoring and lead routing rules in HubSpot workflows and Salesforce"
+    },
+    {
+      "requirement": "Advanced Excel and working SQL",
+      "where": "CV: Skills (SQL, Excel (Advanced)); Example Exports, SQL joining order, billing and customer data"
+    },
+    {
+      "requirement": "Sales forecasting and pipeline management",
+      "where": "CV: Example Data Co, weekly forecast for 45 sellers, error 18% to 7%"
+    },
+    {
+      "requirement": "CPQ",
+      "where": "gap (answer bank 12b: CPQ: No)"
+    },
+    {
+      "requirement": "Clear communication and stakeholder management with senior sales leaders",
+      "where": "CV: Example Exports, 40+ ad hoc requests from senior sales leaders; 12 monthly reviews for the sales director"
+    }
+  ],
+  "edits": [
+    {
+      "file": "cover_letter.md",
+      "kind": "remove_claim",
+      "old": "I can start with one month's notice and I am happy to work hybrid from your London office.",
+      "new": "I am happy to work hybrid from your London office."
+    },
+    {
+      "file": "cover_letter.md",
+      "kind": "remove_claim",
+      "old": " In three quarters the forecast error fell from 18% to 7%, mostly by fixing stage definitions and cleaning 30,000 records rather than by adding reports.",
+      "new": " In three quarters the forecast error fell from 18% to 7%, and I cleaned 30,000 records along the way."
+    },
+    {
+      "file": "answers.md",
+      "kind": "remove_claim",
+      "old": "I found that most of the error came from stale opportunities and stages used in different ways. ",
+      "new": ""
+    },
+    {
+      "file": "answers.md",
+      "kind": "remove_claim",
+      "old": "Most of the error came from stale records and stages used in different ways. ",
+      "new": ""
+    },
+    {
+      "file": "answers.md",
+      "kind": "edit",
+      "old": "and I spend as much time explaining the numbers as producing them.",
+      "new": "and I present a monthly commercial review to the sales director.",
+      "supported_by": "master CV, Example Exports: 12 monthly commercial reviews presented to the sales director"
+    },
+    {
+      "file": "cover_letter.md",
+      "kind": "edit",
+      "old": "I would like to grow into a revenue operations lead.",
+      "new": "",
+      "supported_by": ""
+    }
+  ]
+}

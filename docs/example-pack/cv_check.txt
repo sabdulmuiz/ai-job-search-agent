@@ -1,0 +1,44 @@
+== Larkmoor_Revenue_Operations_Analyst_2026-12-07.tex -> Sam_Carter_Larkmoor_2026.pdf
+PASS no | anywhere
+PASS no -- anywhere
+PASS no \raggedright in preamble (outside titleformat)
+PASS pdfgentounicode + glyphtounicode
+PASS UTF-8, T1 fonts and real spaces (pdfinterwordspaceon, fontenc T1, inputenc utf8, lmodern, textcomp)
+PASS no LinkedIn in header
+PASS email not hyperlinked
+PASS section order ['Summary', 'Professional Experience', 'Projects', 'Skills', 'Education']
+PASS font size 11pt or 12pt (11pt)
+PASS bullet list spacing: itemsep=0pt, parsep=0pt, no \vspace in \resumeItem
+PASS no blank lines inside bullet lists
+PASS dates are ranges (Mon YYYY - Mon YYYY or - Present)
+PASS date ranges use a plain ' - '
+PASS 10-16 bullets total (11)
+PASS 2-4 bullets for the two latest roles, 2-3 for older ones [4, 4, 3]
+PASS every bullet has a number
+PASS no bullet starts with a number
+PASS metric in first 6 words (late: [])
+PASS no verb/synonym >2 {}
+PASS bold in 30-40% of bullets (36%)
+PASS bold 1-3 words
+PASS max 1 bold per bullet
+PASS no visa/sponsor mention
+PASS no cloud certification mentioned (answer bank 12b, 3 Dec)
+PASS summary opens with the posting's title ("Revenue Operations Analyst")
+PASS UK CV: summary has exactly "Have the right to work in the UK." (and nowhere else)
+PASS money only USD or a fixed figure from profile.md
+PASS header location for UK: Leeds, United Kingdom
+PASS compiles, pages=1
+PASS LaTeX warnings: 0
+PASS overfull boxes: 0
+PASS page fill 90.9% (at least 90%)
+PASS symbols read back from the PDF exactly (€ £ $ % – •, AED/PKR/SAR/QAR/OMR, accented letters)
+PASS no unreadable characters in the PDF text (¿, � or a loose accent)
+PASS PDF: date ranges use a plain hyphen
+PASS PDF: name on one line at the top
+PASS PDF: phone on one line at the top
+PASS PDF: email on one line at the top
+PASS PDF: section order ['Summary', 'Professional Experience', 'Projects', 'Skills', 'Education']
+PASS PDF: no unmapped characters
+PASS bullet line spacing: largest gap 1.00 line heights (at most 1.1)
+FILL 90.9%
+RESULT: PASS

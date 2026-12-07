@@ -1,0 +1,18 @@
+Junior Revenue Analyst - Harbourline Provisions (made-up company)
+
+About us
+Harbourline Provisions is one of the largest fine food retailers in the made-up county. We are a fast-paced, passionate team.
+
+Our values:
+Be bold
+Own the outcome
+Customers first
+
+What you'll do
+- Build weekly trading dashboards in Power BI and SQL for the commercial team.
+- Partner with buyers, finance and marketing to explain why a number moved.
+
+What you'll need
+- Strong Excel, SQL and Power BI skills; HubSpot or Salesforce experience is a plus.
+- A degree in a numerate subject or a CIMA qualification.
+Salary: £30,000 to £35,000 per year.

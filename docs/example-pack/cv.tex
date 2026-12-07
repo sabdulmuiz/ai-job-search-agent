@@ -1,0 +1,167 @@
+% Resume in LaTeX, based on Jake Gutierrez's template
+
+\documentclass[letterpaper,11pt]{article}
+
+\pdfinterwordspaceon
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{textcomp}
+
+\usepackage{latexsym}
+\usepackage[empty]{fullpage}
+\usepackage{titlesec}
+\usepackage{marvosym}
+\usepackage[usenames,dvipsnames]{color}
+\usepackage{verbatim}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\usepackage{fancyhdr}
+\usepackage[english]{babel}
+\usepackage{tabularx}
+\input{glyphtounicode}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyfoot{}
+\renewcommand{\headrulewidth}{0pt}
+\renewcommand{\footrulewidth}{0pt}
+\setlength{\footskip}{13.6pt}
+
+% Adjust margins
+\addtolength{\oddsidemargin}{-0.5in}
+\addtolength{\evensidemargin}{-0.5in}
+\addtolength{\textwidth}{1in}
+\addtolength{\topmargin}{-.5in}
+\addtolength{\textheight}{1.0in}
+
+\urlstyle{same}
+
+\raggedbottom
+\setlength{\tabcolsep}{0in}
+
+% Sections formatting
+\titleformat{\section}{
+  \vspace{-4pt}\scshape\raggedright\large
+}{}{0em}{}[\color{black}\titlerule \vspace{-5pt}]
+
+% Ensure that generated pdf is machine readable/ATS parsable
+\pdfgentounicode=1
+
+% Custom commands
+\newcommand{\resumeItem}[1]{\item\small{#1}}
+
+\newcommand{\resumeSubheading}[4]{
+  \vspace{-2pt}\item
+    \begin{tabular*}{0.97\textwidth}[t]{l@{\extracolsep{\fill}}r}
+      \textbf{#1} & #2 \\
+      \textit{\small#3} & \textit{\small #4} \\
+    \end{tabular*}\vspace{-7pt}
+}
+
+\newcommand{\resumeSubSubheading}[2]{
+    \item
+    \begin{tabular*}{0.97\textwidth}{l@{\extracolsep{\fill}}r}
+      \textit{\small#1} & \textit{\small #2} \\
+    \end{tabular*}\vspace{-7pt}
+}
+
+\newcommand{\resumeProjectHeading}[2]{
+    \item
+    \begin{tabular*}{0.97\textwidth}{l@{\extracolsep{\fill}}r}
+      \small#1 & #2 \\
+    \end{tabular*}\vspace{-7pt}
+}
+
+\newcommand{\resumeSubItem}[1]{\resumeItem{#1}\vspace{-4pt}}
+
+\renewcommand\labelitemii{$\vcenter{\hbox{\tiny$\bullet$}}$}
+
+\newcommand{\resumeSubHeadingListStart}{\begin{itemize}[leftmargin=0.15in, label={}]}
+\newcommand{\resumeSubHeadingListEnd}{\end{itemize}}
+\newcommand{\resumeItemListStart}{\begin{itemize}[itemsep=0pt,parsep=0pt,topsep=4pt,partopsep=0pt]}
+\newcommand{\resumeItemListEnd}{\end{itemize}\vspace{-5pt}}
+
+% RESUME STARTS HERE
+
+% Market: UK
+% Title: Revenue Operations Analyst
+\begin{document}
+
+% HEADING
+\begin{center}
+    \textbf{\Huge \scshape Sam Carter} \\ \vspace{1pt}
+    \small +44 20 7946 0000 \hspace{14pt} sam.carter@example.com \hspace{14pt} Leeds, United Kingdom
+\end{center}
+
+%
+\section{Summary}
+\small{Revenue Operations Analyst candidate with 6 years of experience in sales operations and commercial analysis for B2B sales teams. Runs the weekly sales forecast, pipeline reporting and CRM data quality in Salesforce, HubSpot, SQL and Excel, owns lead scoring and routing rules, and explains the numbers to senior sales leaders in plain terms, so that forecasts and pipeline reviews start from figures everyone trusts. Have the right to work in the UK.}
+
+% EXPERIENCE
+\section{Professional Experience}
+  \resumeSubHeadingListStart
+
+    \resumeSubheading
+      {Sales Operations Analyst}{Mar 2023 - Present}
+      {Example Data Co}{Leeds, United Kingdom}
+      \resumeItemListStart
+        \resumeItem{Cut forecast error from 18\% to \textbf{7\%} in three quarters by running the weekly forecast call with the sales managers for 45 sellers in Salesforce and Excel.}
+        \resumeItem{Shortened lead response from 26 hours to \textbf{4 hours} by owning lead scoring and lead routing rules in HubSpot workflows and Salesforce.}
+        \resumeItem{Built 14 Salesforce dashboards and reports covering pipeline management, conversion and forecast accuracy, saving managers 6 hours a week.}
+        \resumeItem{Raised pipeline coverage 22\% across 9 territories by supporting two annual territory planning rounds with analysis of 120 accounts.}
+      \resumeItemListEnd
+
+    \resumeSubheading
+      {Commercial Analyst}{Sep 2021 - Feb 2023}
+      {Example Exports}{Leeds, United Kingdom}
+      \resumeItemListStart
+        \resumeItem{Answered 40+ ad hoc analysis requests from senior sales leaders within a day each by writing SQL that joined order, billing and customer data.}
+        \resumeItem{Found \textbf{\pounds{}180k} of margin lost to unapproved discounts by modelling pricing data for 300 export accounts in Excel and SQL.}
+        \resumeItem{Saved 14 hours a month by automating the revenue report with Excel Power Query.}
+        \resumeItem{Presented 12 monthly commercial reviews to the sales director, each with three actions and their results the month after.}
+      \resumeItemListEnd
+
+    \resumeSubheading
+      {Junior Sales Analyst}{Sep 2020 - Aug 2021}
+      {Example Systems}{Leeds, United Kingdom}
+      \resumeItemListStart
+        \resumeItem{Lifted CRM data quality from 71\% to \textbf{96\%} complete records by cleaning 30,000 records with SQL and validation rules.}
+        \resumeItem{Trained 25 sellers on new opportunity stages and documented the process in a guide the team still uses.}
+        \resumeItem{Produced 50+ weekly pipeline reports in Excel for two sales managers, each delivered by Monday noon.}
+      \resumeItemListEnd
+
+  \resumeSubHeadingListEnd
+
+%
+\section{Projects}
+  \resumeSubHeadingListStart
+    \resumeProjectHeading
+      {\textbf{Lead-routing audit} (personal project)}{Oct 2026 - Present}
+      \resumeItemListStart
+        \resumeItem{Audited 2,000 sample leads against published routing rules with Python and SQL and found 9\% sent to the wrong owner.}
+        \resumeItem{Wrote up the 3 rule changes that fixed most of them, with the test data, as a public notebook.}
+        \resumeItem{Added 12 test cases that check each routing rule against made-up leads, so the audit can be rerun after any change.}
+      \resumeItemListEnd
+  \resumeSubHeadingListEnd
+
+% SKILLS
+\section{Skills}
+ \begin{itemize}[leftmargin=0.15in, label={}]
+    \small{\item{
+     \textbf{Technical Skills}{: Revenue Operations, Sales Operations, Sales Forecasting, Pipeline Management, Lead Scoring, Lead Routing, Territory Planning, Data Quality} \\
+     \textbf{Soft Skills}{: Stakeholder Management, Clear Communication, Training, Presentation} \\
+     \textbf{Tools \& Technologies}{: Salesforce (reports, dashboards), HubSpot (workflows), SQL, Excel (Advanced), Power Query, Python}
+    }}
+ \end{itemize}
+
+% EDUCATION
+\section{Education}
+  \resumeSubHeadingListStart
+    \resumeSubheading
+      {Example University}{Leeds, United Kingdom}
+      {BSc Economics, First Class}{2017 - 2020}
+  \resumeSubHeadingListEnd
+
+\end{document}
+% PDF: Sam_Carter_Larkmoor_2026.pdf

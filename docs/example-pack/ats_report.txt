@@ -1,0 +1,27 @@
+== Sam_Carter_Larkmoor_2026.pdf vs Revenue Operations Analyst
+PASS single-column reading order
+PASS contact found at the top (name, email, phone, location)
+PASS standard headings recognised (Summary, Experience, Skills, Education)
+PASS every role has a title, company, location and date range
+PASS education has institution, degree and dates
+PASS no text in headers, footers, tables, text boxes or images
+PASS no symbols or letters extracted wrongly
+  hard skills and tools (45): 35.4
+  job title (15): 15.0
+  required items (15): 14.1
+  other terms (10): 10.0
+  parsing and sections (15): 15.0
+  title: "Revenue Operations Analyst" found
+MATCHED: CRM, Excel, HubSpot, RevOps, SQL, Salesforce, billing, communication, dashboards, data quality, forecasting, lead routing, lead scoring, pipeline management, reporting, sales forecasting, sales operations, stakeholder management, territory planning
+MISSING REQUIRED: CPQ
+MISSING NICE-TO-HAVE: BI, Marketo, Tableau
+MISSING OTHER: customer success, quota
+  (d) CPQ: gap: you answered No (answer bank 12b); never claim, do not ask again
+  (c) BI: asked with Tableau
+  (d) Marketo: gap: you answered No (answer bank 12b); never claim, do not ask again
+  (c) Tableau: ASK: do you have Tableau (BI)?
+  (c) customer success: ASK: have you worked in or with customer success?
+  (c) quota: ASK: have you worked in or with quota?
+No checker equals every ATS: this approximates common parsers and keyword scoring.
+CEILING 90
+ATS score 90 (pass), ceiling 90, missing: CPQ
