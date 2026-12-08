@@ -2,7 +2,7 @@
 
 <img src="assets/readme/hero.svg" width="100%" alt="Job Search Agent. Scout looks. You apply. The job search that runs while you sleep.">
 
-[![CI](https://github.com/sabdulmuiz/n8n-job-search-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/sabdulmuiz/n8n-job-search-agent/actions/workflows/ci.yml)
+[![CI](https://github.com/sabdulmuiz/ai-job-search-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/sabdulmuiz/ai-job-search-agent/actions/workflows/ci.yml)
 [![Built with n8n](https://img.shields.io/badge/built%20with-n8n-EA4B71)](https://n8n.io)
 [![License: MIT](https://img.shields.io/badge/license-MIT-6C7CFF)](LICENSE)
 
