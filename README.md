@@ -37,7 +37,7 @@ So far it has tracked 269 roles, and I have used it to send 66 tailored applicat
 
 | You need | Notes |
 |---|---|
-| A Mac or Linux computer | It runs while you sleep, so a machine that wakes in the morning. Windows is not supported yet |
+| A Mac | The core runs on Linux and Windows too; the wake and catch-up helpers are Mac-only for now |
 | Node.js 24 and Python 3 | For the build, the tests and the CV checks |
 | n8n (self-hosted) | Free; runs the daily workflow |
 | Claude Code | Runs the skills |
