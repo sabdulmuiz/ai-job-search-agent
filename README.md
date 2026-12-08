@@ -6,11 +6,9 @@
 [![Built with n8n](https://img.shields.io/badge/built%20with-n8n-EA4B71)](https://n8n.io)
 [![License: MIT](https://img.shields.io/badge/license-MIT-6C7CFF)](LICENSE)
 
+<p align="center">An AI-powered job application framework built on <a href="https://claude.com/claude-code">Claude Code</a> and <a href="https://n8n.io">n8n</a>. Set up your profile, and let the agent evaluate job postings, tailor your CV, write cover letters, and prepare you for interviews. <b>Scout looks. You apply!</b></p>
+
 </div>
-
-Every morning it finds new roles, checks they are real and still open, scores the fit and builds the pack. You read the pack, press submit and send the note. It is for one person running their own job search from their own computer, with free tiers and their own tracker.
-
-You choose when it runs. Set the run for the early hours and the review and packs to follow it, and the day's list, CVs, cover letters, answers and notes are ready to submit when you wake up. The run's time and the packs' scheduled tasks are both set as [SETUP.md](SETUP.md#choosing-the-times) shows.
 
 > [!NOTE]
 > An independent project. It is not affiliated with or endorsed by Anthropic, n8n, Microsoft or LinkedIn.
@@ -33,7 +31,7 @@ When I started looking for jobs after completing my master's degree, finding pos
 
 <img src="assets/readme/applications.svg" width="100%" alt="Tailored applications sent, replies and roles tracked, one envelope per tailored application.">
 
-So far it has tracked 268 roles, and I have used it to send 66 tailored applications. The agent finds and checks the roles, and the pack is ready before I apply. Now it's yours.
+So far it has tracked 269 roles, and I have used it to send 66 tailored applications. The agent finds and checks the roles, and the pack is ready before I apply. Now it's yours.
 
 ## Quick start
 

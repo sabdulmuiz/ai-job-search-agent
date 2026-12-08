@@ -32,7 +32,7 @@ NUMBERS = {
         (21, "Shortlisted", "a strong fit"),
         (19, "Ready to apply", "fit 85 or above"),
     ],
-    "applications": {"tailored": 66, "replies": 6, "tracked": 268},
+    "applications": {"tailored": 66, "replies": 6, "tracked": 269},
 }
 
 
