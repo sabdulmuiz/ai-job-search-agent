@@ -121,6 +121,14 @@ The published workflow runs every day at 07:43 in the workflow's time zone (`tim
 | `bash tools/catchup/install_refresh_notes.sh` | The local links (mark applied, mark sent, log outreach, set status) on `localhost:5681` |
 | `bash tools/catchup/install_file_server.sh` | Serves `private/Applications` on `localhost:8000` for Claude in Chrome |
 
+### Choosing the times
+
+You choose when it runs. To find the day's list and packs ready when you wake, run the workflow in the early hours and build the packs after it:
+
+- **The run.** The time is in the **Daily Schedule** node, which `src/build.mjs` writes (`triggerAtHour`, `triggerAtMinute`). Change it there, then run `node src/build.mjs`, `node tools/configure.mjs` and `bash tools/publish.sh`. A change made only in the n8n editor is replaced at the next publish.
+- **The helpers.** Move them with the run: the `pmset` wake time above, and the `StartCalendarInterval` hour and minute in `tools/catchup/install_catchup.sh` (the catch-up, 07:50) and `install_browser_reader.sh` (07:31) and `install_keepawake.sh` (07:30, for 6.5 hours). Run each install script again after the change.
+- **The packs.** They are a separate step, not part of the workflow. In the Claude desktop app's Code tab, add scheduled tasks that run `/review-run` and then `/build-packs` after the run, for example a 04:00 run, the review at 05:00 and the packs at 05:30. Scheduled tasks run while the app is open and the computer is awake.
+
 `bash tools/catchup/agent_control.sh run` starts a run now (this is what `/run-now` uses); `agent_control.sh pause 2026-12-31` pauses the daily runs until a date. You can also pause from the Dashboard's control box in Excel.
 
 ## Troubleshooting

@@ -505,21 +505,26 @@ const followText = (name, role, company) => {
 // A first-contact note for an applied role with no outreach yet (7 Dec 2026, D7: outreach_templates.md). kind 'hm' is template 1
 // (the hiring manager or the job's poster), 'team' template 2 (one person in the role's own team), 'recruiter' template 3. The
 // opening is a [ ] slot the user fills with something about this person or this role (rule 11); one proof point, the kind's
-// closing question, "Best, <name>". The proof point stays while the title can be cut at " (" or " | "; then the note goes
-// without it, full title first.
+// closing question, "Best, <name>". 8 Dec 2026: the proof point is never dropped. Over note_max the note tries, in order: the
+// title cut at " (" or " | " with the chosen proof, then with another proof point that fits (never the one the other note
+// uses), then a shorter opening slot for the hiring manager; shortRole only after all of these; last, the shortest version.
 const FIRST_OPEN = { hm: '[one detail from their post or this posting]', team: '', recruiter: '' };
 const FIRST_ASK = { hm: 'What matters most to you in this hire?', team: 'What does the team value most in the role?', recruiter: 'Is there anything else you\'d like from me at this stage?' };
 const firstNote = (role, company, track, kind = 'hm', proof = '') => {
   const c = coName(company), ask = kind === 'team' ? (FU().first_ask || FIRST_ASK.team) : FIRST_ASK[kind] || FIRST_ASK.hm;
   const sign = signLine() ? '\n' + signLine() : '';   // "Best, <name>" in a first message
   const max = Number(FU().note_max || 300), rs = noteRoles(role), pr0 = proof || proofFor(track);
-  const kept = [...new Set([noCodes(role), noteCut(role)].filter(Boolean))];   // full and " ("/" | " cut only: shortRole never keeps the proof point
-  const body = (r, pr) => kind === 'team' ? `Hi [Name], I've applied for the ${r} role at ${c} and saw you're [their title] there. ${pr} ${ask}`
+  const other = kind === 'team' ? proofFor(track) : otherProof(track);   // the proof point the other note at this company uses
+  const alts = Object.values(CFG.fallback_proof || {}).map(clean).filter(v => v && v !== pr0 && v !== other);
+  const body = (r, pr, open = FIRST_OPEN.hm) => kind === 'team' ? `Hi [Name], I've applied for the ${r} role at ${c} and saw you're [their title] there. ${pr} ${ask}`
     : kind === 'recruiter' ? `Hi [Name], I've applied for the ${r} role at ${c}. ${pr} ${ask}`
-    : `Hi [Name], ${FIRST_OPEN.hm} caught my eye, so I've applied for the ${r} role at ${c}. ${pr} ${ask}`;
-  const tries = [...kept.map(r => [r, pr0]), ...rs.map(r => [r, ''])];
-  let t = '';
-  for (const [r, pr] of tries) { t = body(r, pr).replace(/\s{2,}/g, ' '); if ((t + sign).length <= max) break; }
+    : `Hi [Name], ${open} caught my eye, so I've applied for the ${r} role at ${c}. ${pr} ${ask}`;
+  const fit = t => (t + sign).length <= max;
+  const kept = [...new Set([noCodes(role), noteCut(role)].filter(Boolean))], last = rs.filter(r => !kept.includes(r));   // shortRole only after the rest
+  const prs = [pr0, ...alts].filter(Boolean), opens = kind === 'hm' ? [FIRST_OPEN.hm, '[one detail]'] : [FIRST_OPEN.hm], all = [];
+  for (const titles of [kept, last]) for (const open of opens) for (const pr of prs) for (const r of titles) all.push(body(r, pr, open).replace(/\s{2,}/g, ' '));
+  if (!all.length) all.push(...rs.map(r => body(r, '').replace(/\s{2,}/g, ' ')));   // no proof point configured at all
+  const t = all.find(fit) || all.reduce((a, b) => (b.length < a.length ? b : a));
   return t + sign;
 };
 // the second person at a company never gets the same proof sentence (rule 7): the next track's proof point, by track priority

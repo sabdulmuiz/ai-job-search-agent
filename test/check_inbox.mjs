@@ -108,8 +108,8 @@ ok(res.cells.some(c => c.sheet === 'Outreach' && c.address === 'H2' && /Role Gho
 }
 // ---- 19 Nov 2026: LinkedIn Easy Apply confirmation, and Applied Date filled for a row you set to Applied ----
 {
-  const p6 = { ...pipeline, values: [...pipeline.values, [8, 'Wrenfield Data Pay', 'Data Analyst', '', 'Shortlisted', '', '', ''], [9, 'Hand Co', 'Analyst', '', 'Applied', '', '', ''], [10, 'Typed Co', 'Analyst', 46300, 'Interview 1', '', '', ''], [11, 'Sent Only Co', 'Analyst', '', 'Outreach Sent', '', '', '']] };
-  const ea = M('m10', 'jobs-noreply@linkedin.com', 'Alex , your application was sent to Wrenfield Data Pay', '<p>Your application was sent to Wrenfield Data Pay. Jobs you may like: Harbor Analytics, Lantern Labs</p>');
+  const p6 = { ...pipeline, values: [...pipeline.values, [8, 'Granite Arc Pay', 'Data Analyst', '', 'Shortlisted', '', '', ''], [9, 'Hand Co', 'Analyst', '', 'Applied', '', '', ''], [10, 'Typed Co', 'Analyst', 46300, 'Interview 1', '', '', ''], [11, 'Sent Only Co', 'Analyst', '', 'Outreach Sent', '', '', '']] };
+  const ea = M('m10', 'jobs-noreply@linkedin.com', 'Alex , your application was sent to Granite Arc Pay', '<p>Your application was sent to Granite Arc Pay. Jobs you may like: Harbor Analytics, Lantern Labs</p>');
   const c6 = await run('inbox_candidates.js', { ...nodes, 'Inbox Pipeline': [p6], 'Inbox List': [{ value: [ea, M('m11', 'jobs-noreply@linkedin.com', 'New jobs for you', '<p>x</p>')].map(({ body, ...m }) => m) }] }, C);
   ok(c6.length === 1 && c6[0].kind === 'easy_apply', 'an Easy Apply confirmation from jobs-noreply@linkedin.com is read; other LinkedIn job mail is not');
   const r6 = (await run('inbox_match.js', { ...nodes, 'Inbox Pipeline': [p6], 'Inbox Mail': [ea], 'Inbox Candidates': [{ listed: 1 }] }, cfgW))[0];

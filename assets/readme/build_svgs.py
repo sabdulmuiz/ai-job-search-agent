@@ -32,7 +32,7 @@ NUMBERS = {
         (21, "Shortlisted", "a strong fit"),
         (19, "Ready to apply", "fit 85 or above"),
     ],
-    "applications": {"sent": 74, "replies": 6, "tracked": 258},
+    "applications": {"tailored": 66, "replies": 6, "tracked": 268},
 }
 
 
@@ -276,7 +276,7 @@ def route():
         css.append("@keyframes r%d{0%%,%s%%{transform:scale(.7);opacity:0}%s%%{opacity:.85}%s%%,100%%{transform:scale(1.8);opacity:0}}" % (i, a, e, e + 8))
         css.append("@keyframes t%d{0%%,%s%%{fill-opacity:.55}%s%%,90%%{fill-opacity:1}95%%,100%%{fill-opacity:.55}}" % (i, a, e))
     css.append("@media (prefers-reduced-motion: reduce){*{animation:none!important}.on{opacity:1}.done{stroke-dashoffset:0}.walk{transform:translateX(%.1fpx)}.t{fill-opacity:1}}" % (x1 - x0))
-    b = [txt(56, 44, "THE ROUTE", 13, PERI, 700, ls=2)]
+    b = []
     lx = W - 56
     b.append(txt(lx, 44, "you do it", 13, TEXT, anchor="end", op=.8))
     b.append('<rect x="%s" y="33" width="12" height="12" rx="3.5" fill="%s"/>' % (lx - 82, AMBER))
@@ -322,7 +322,7 @@ def pack():
         css.append("@keyframes q%d{0%%,%s%%{opacity:.32}%s%%,93%%{opacity:1}98%%,100%%{opacity:.32}}" % (j, a, a + 2))
         css.append("@keyframes x%d{0%%,%s%%{stroke-dashoffset:1}%s%%,93%%{stroke-dashoffset:0}98%%,100%%{stroke-dashoffset:1}}" % (j, a, a + 2.5))
     css.append("@media (prefers-reduced-motion: reduce){*{animation:none!important}.go,.lens{opacity:0}.p0{transform:rotate(-7deg)}.p2{transform:rotate(7deg)}}")
-    b = [txt(56, 48, "WHAT GOES INTO ONE PACK", 13, PERI, 700, ls=2)]
+    b = []
     # the posting
     b.append('<rect x="86" y="112" width="150" height="190" rx="12" fill="%s" stroke="%s" stroke-opacity=".6" stroke-width="1.5"/>' % (PANEL, PERI))
     b.append('<rect x="104" y="132" width="62" height="8" rx="4" fill="%s"/>' % TEXT)
@@ -398,8 +398,9 @@ def run(rows):
 
 # ---------------------------------------------------------------- every application
 
-def applications(sent, replies, tracked):
-    """Every envelope is one application. They drop in, the replied ones light up, then the three numbers arrive."""
+def applications(tailored, replies, tracked):
+    """Every envelope is one tailored application. They drop in, the replied ones light up, then the three numbers arrive."""
+    sent = tailored
     W, H, T = 1280, 384, 14
     cols, px, py, top = 19, 50, 42, 54
     gx0 = (W - (cols * px - 10)) / 2
@@ -426,11 +427,11 @@ def applications(sent, replies, tracked):
     ny = 300
     # the three figures sit centred under the grid, one third of its width each
     third = (cols * px - 10) / 3
-    for i, (num, label, col) in enumerate(((sent, "applications sent", TEXT), (replies, "replies", AMBER), (tracked, "roles tracked", PERI))):
+    for i, (num, label, col) in enumerate(((sent, "tailored applications", TEXT), (replies, "replies", AMBER), (tracked, "roles tracked", PERI))):
         x = "%.1f" % (gx0 + third * (i + .5))
         b.append('<g class="g%d">%s%s</g>' % (i, txt(x, ny, str(num), 64, col, 800, anchor="middle", ls=-1.5), txt(x, ny + 34, label, 19, TEXT, anchor="middle", op=.75)))
-    desc = "%d envelopes, one for each application sent. %d of them light up in amber as replies. %d roles have been tracked in total." % (sent, replies, tracked)
-    return frame(W, H, "Every envelope is an application", desc, "".join(css), "", "\n".join(b))
+    desc = "%d envelopes, one for each tailored application sent. %d of them light up in amber as replies. %d roles have been tracked in total." % (sent, replies, tracked)
+    return frame(W, H, "Tailored applications, one envelope each", desc, "".join(css), "", "\n".join(b))
 
 
 if __name__ == "__main__":

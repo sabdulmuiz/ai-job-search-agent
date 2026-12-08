@@ -35,7 +35,7 @@ eq(pay('Rs 150,000 - Rs 200,000 a month'), 'PKR 150,000 to 200,000 per month', '
 eq(pay('PKR 250000'), 'PKR 250,000 per month (period guessed)', 'PKR with no period');
 eq(pay('OMR 1,200 per month'), 'OMR 1,200 per month', 'OMR');
 eq(pay('€3500', 'Netherlands'), '€3,500 per month (period guessed)', 'Netherlands monthly figure with no period (Oakridge Commerce)');
-eq(pay('€4,253', 'Netherlands'), '€4,253 per month (period guessed)', 'Netherlands monthly figure with no period (Sablewood Tech)');
+eq(pay('€4,253', 'Netherlands'), '€4,253 per month (period guessed)', 'Netherlands monthly figure with no period (Linden Row)');
 eq(pay('€58 per hour'), '€58 per hour', 'hourly rate kept whole');
 eq(pay('£35,000 - £40,000 per annum'), '£35,000 to £40,000 per year', 'UK per annum');
 eq(pay('$95,000 — $110,000 USD'), '$95,000 to $110,000 per year (period guessed)', 'Greenhouse pay range (em dash, code after)');
@@ -43,7 +43,7 @@ eq(pay('EUR 56.500 - 70.000 per year'), '€56,500 to €70,000 per year', 'Euro
 eq(pay('€3,500 per month (€42,000 a year)'), '€3,500 per month', 'a second statement of the same pay is not a range');
 eq(pay('GBP 12,000'), 'GBP 12,000'.replace('GBP ', '£') + ' (period not stated)', 'a figure that could be either: period not stated');
 { const c = H.payFmt('USD 2,000 per year'); ok(c.text === '' && /yearly figure under 10,000/.test(c.note), 'implausible yearly figure (Canonical): not the salary, a note instead'); }
-{ const t = H.payFmt('$25.75'); ok(t.text === '' && /bare figure/.test(t.note), 'bare figure with no period (Halcyon Markets): not the salary, a note instead'); }
+{ const t = H.payFmt('$25.75'); ok(t.text === '' && /bare figure/.test(t.note), 'bare figure with no period (Ironbark Labs): not the salary, a note instead'); }
 eq(pay(''), '', 'nothing in, nothing out');
 
 // ---- pay found in job text (Workday, SmartRecruiters, Teamtailor, Recruitee, BambooHR, Breezy, Zoho, Personio, JazzHR, Jobvite, Taleo, Talentera, browser) ----

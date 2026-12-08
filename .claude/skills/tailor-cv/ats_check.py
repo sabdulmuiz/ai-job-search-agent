@@ -81,7 +81,7 @@ marketing operations|campaign management|crm administration|crm hygiene|data ent
 gtm|go-to-market|ltv|cac|arr|mrr|p&l|bi|business intelligence|excel modelling|pivot tables|power query|dax|google workspace|martech|
 product analytics|product management|roadmap|backlog|wireframes|personalisation|journey orchestration|real-time|decision logic|
 workshops|process documentation|documentation|azure devops|sharepoint|power platform|hris|ats|deal review|contract review|
-order forms|quote-to-cash|salesforce cpq|data warehouse|data pipeline|google looker|metabase|ironbark labs|chargebee|zuora|
+order forms|quote-to-cash|salesforce cpq|data warehouse|data pipeline|google looker|metabase|sablewood tech|chargebee|zuora|
 kubernetes|terraform|aws|azure|gcp|java|javascript|typescript|docker|jenkins|kafka|postgresql|mysql|mongodb|react|node.js|git|github|
 ci/cd|linux|rust|helm|microservices|spark|hadoop|pandas|numpy|scikit-learn|tensorflow|pytorch|alteryx|knime|sas|spss|stata"""
 SOFT = """communication|stakeholder management|collaboration|cross-functional|problem solving|attention to detail|analytical|ownership|proactive|

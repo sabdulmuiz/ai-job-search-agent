@@ -48,8 +48,19 @@ for (const m of usable) {
   inPipeline++;
   if (m.li_link && !r.li_url && !r.links.some(u => /linkedin\.com/i.test(u)) && !li_links.some(x => String(x.id) === String(r.id))) li_links.push({ id: r.id, li_link: m.li_link, company: r.company, role: r.role });
 }
-// ---- newest first, capped; the shape Intake and Parse Jobs read (discovery's, plus the text, date and LinkedIn link) ----
-fresh.sort((a, b) => (b.date_ms || 0) - (a.date_ms || 0));
+// ---- 8 Dec 2026: copies from one poster collapse to one before the cap; a named agency's roles go after everyone else's ----
+{
+  const pc = posterCopies(fresh);
+  if (pc.dropped.length) {
+    bump(stats.dropped || (stats.dropped = {}), 'copy from one poster', pc.dropped.length);
+    holds.push(holdRow('(sources)', '', 'intake', `Copies from one poster: ${pc.dropped.length} near-identical copies (same company, title and market) counted once, before the max_postings cut: ` +
+      [...pc.by].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([c, n]) => `${c} ${n}`).join(', ') + '.', ''));
+  }
+  fresh.length = 0; fresh.push(...pc.keep);
+}
+const isAgency = m => !!agencyWhy(m.company, '', '');
+// ---- newest first (named agencies last), capped; the shape Intake and Parse Jobs read (discovery's, plus the text, date and LinkedIn link) ----
+fresh.sort((a, b) => (isAgency(a) - isAgency(b)) || (b.date_ms || 0) - (a.date_ms || 0));
 const cap = SRC.max_postings || 80;
 const toDisc = m => ({
   company: m.company, company_from: 'source', model_company: m.company, title: m.title, location: m.location, link: cleanLink(m.link), snippet: m.description.slice(0, 400),

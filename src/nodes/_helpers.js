@@ -1102,9 +1102,26 @@ const massPosting = roles => {
       const places = new Set(same.map(y => dupCoKey(y.company) + '|' + lc(clean(y.location))));
       const cos = new Set(same.map(y => dupCoKey(y.company))), cities = new Set(same.map(y => lc(clean(y.location))));
       if (Math.max(cos.size, cities.size) >= min && places.size >= min) out.set(r.key, `agency mass posting: the same title and near-identical text from ${cos.size} companies in ${cities.size} places this run (${[...new Set(same.map(y => coName(y.company)))].slice(0, 5).join(', ')}).`);
+      // copies from one company count too (a lead-generation poster puts the same ad up many times)
+      else if (same.length >= min) out.set(r.key, `agency mass posting: ${same.length} copies of the same title and near-identical text from ${[...cos].length === 1 ? coName(r.company) : cos.size + ' companies'} this run.`);
     }
   }
   return out;
+};
+// copies from one poster. Roles with the same company (dupCoKey), title (normRole) and market whose texts are
+// near-identical (dupTextSim >= dup_check.text_min, or the same text) are one role: the first is kept, the rest are returned as
+// dropped, before the job sources' max_postings cut (90 copies from three lead-generation posters once filled 90 of 120 places).
+// roles: [{ company, title, market, description }]; returns { keep: [...], dropped: [...], by: Map(company -> copies dropped) }.
+const posterCopies = roles => {
+  const tmin = (CFG.dup_check || {}).text_min || 0.9, groups = new Map(), keep = [], dropped = [], by = new Map();
+  for (const r of roles) {
+    const k = [dupCoKey(r.company), normRole(r.title), lc(clean(r.market))].join('|');
+    const g = groups.get(k) || []; const t = String(r.description || '');
+    const twin = g.find(y => { const u = String(y.description || ''); return (t && u === t) || dupTextSim(t, u) >= tmin; });
+    if (twin) { dropped.push(r); const c = coName(r.company); by.set(c, (by.get(c) || 0) + 1); continue; }
+    g.push(r); groups.set(k, g); keep.push(r);
+  }
+  return { keep, dropped, by };
 };
 // the scoring reply's top 3 strengths and gaps (a few words each), for the Notes line, the
 // strengths_gaps file, the skill-gap report and interview prep. Never used for a score, a tier or a pick.
@@ -1185,7 +1202,7 @@ const slugCore = t => lc(t).replace(/\b(inc|ltd|limited|llc|gmbh|bv|b\.v|plc|co|
 const nameFitsSlug = (name, slug) => { const a = slugCore(name), b = slugCore(String(slug).replace(/^(join|workat|careersat)/i, '')); return !!a && !!b && (a.includes(b) || b.includes(a)); };
 const prettySlug = slug => String(slug || '').replace(/^(join)(?=[a-z]{3})/i, '').split(/[-_]+/).filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join(' ');
 // the company's real name for a board slug, read from the posting's own title or snippet ("Revenue Operations Manager
-// - UK at Fernhill Retail", "Elmstead Insights - RGM Data Analyst", "Data Analyst at Juniper Vale"): a piece that fits the slug wins; '' when none
+// - UK at Fernhill Retail", "Westbrook Talent - RGM Data Analyst", "Data Analyst at Juniper Vale"): a piece that fits the slug wins; '' when none
 const nameFromText = (slug, ...texts) => {
   const pieces = [];
   for (const t of texts) {
@@ -1622,7 +1639,7 @@ const fixProfileNames = (text, names) => {
 };
 // ---- UK sponsor check: the GOV.UK Register of Licensed Sponsors (Workers) ----
 // A name's matching key, the way your shortlist matched names: lower case, "&" as "and", punctuation dropped, and the
-// legal words Ltd / Limited / PLC / LLP / UK / Group / Holdings / The left out. "Bramblecote Payments Limited" -> "wise payments".
+// legal words Ltd / Limited / PLC / LLP / UK / Group / Holdings / The left out. "Fallowmere Payments Limited" -> "wise payments".
 // "International" is a legal word too, and accents are ignored ("Mölnlycke" = "Molnlycke").
 const SPONSOR_DROP = new Set(['limited', 'ltd', 'plc', 'llp', 'lp', 'llc', 'inc', 'incorporated', 'uk', 'group', 'holdings', 'holding', 'the', 'international']);
 const unaccent = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -1696,7 +1713,7 @@ const sponsorByFull = (reg, name) => {
 // then names that start with it. Your shortlist's Tier A names count as confirmed. Several possible names = Check.
 //   reg: sponsorIndex(...); confirmed: { brand (any case) -> register name, or '' = not a sponsor }; tierA: Set of lower-case names
 // a same-brand UK entity. A register name that is the brand followed only by these words
-// ("Ironbark Labs Payments UK Ltd", "Clay Labs UK Ltd", "Redwing Security Online Limited", "pinecrestfinance.com Ltd") is the brand's own UK company.
+// ("Sablewood Tech Payments UK Ltd", "Clay Labs UK Ltd", "Redwing Security Online Limited", "pinecrestfinance.com Ltd") is the brand's own UK company.
 const SAME_BRAND_WORDS = new Set(['payments', 'technology', 'technologies', 'tech', 'solutions', 'software', 'systems', 'labs', 'digital',
   'operations', 'markets', 'transportation', 'organisation', 'organization', 'online', 'platform', 'platforms', 'services', 'industry',
   'industries', 'europe', 'emea', 'global', 'com', 'co', 'io', 'ai', 'company', 'corporation', 'corp']);
@@ -1736,7 +1753,7 @@ const sponsorFind1 = (brand, reg, confirmed, tierA) => {
   }
   if (!k) return { match: 'none', org: null, why: 'no name' };
   // your Tier A names count as confirmed: one whose name is the brand, or starts with it, wins over any other match
-  // ("Bramblecote" = "Bramblecote Payments Limited", not the charity "WISE"; "Glenwood Telecom" = "Glenwood Telecom Technologies UK Limited")
+  // ("Fallowmere" = "Fallowmere Payments Limited", not the charity "WISE"; "Glenwood Telecom" = "Glenwood Telecom Technologies UK Limited")
   if (tierA && tierA.size) {
     const hits = new Set();
     for (const key of [k, 'c:' + k.replace(/ /g, '')]) for (const o of reg.index.get(key) || []) if (tierA.has(lc(o.name))) hits.add(o);
@@ -2027,13 +2044,18 @@ const ocCompanyLink = r => { for (const c of ['Job Link', 'Apply Link']) { const
 // (cellOf flattens the cell's line breaks, so the line is found anywhere in the text, not only at a line start)
 const notPickOf = notes => { const all = String(notes || '').split(/(?=\bNot a pick \d{4}-\d{2}-\d{2})/).filter(x => NOT_PICK_RE.test(x)).map(x => x.split('\n')[0].trim());
   return all.length ? { fill_ok: false, not_pick: all[all.length - 1].slice(0, 200) } : { fill_ok: true }; };
+// a Senior, Lead, Manager, Head, Principal or Staff title (faSeniorWord: Account Manager and other
+// junior manager titles excepted) is never a fill: fill_ok false with the reason, unless a "Not a pick" line already says why or it is
+// your own Job Link
+const seniorFillOf = (role, notes) => { if (NOT_PICK_RE.test(String(notes || '')) || /your own Job Link/i.test(String(notes || ''))) return {};
+  const w = faSeniorWord(role); return w ? { fill_ok: false, not_pick: `Senior title (${w}): not a fill (senior rule)` } : {}; };
 const shortlistedRows = (rows, closedIds = new Set()) => rows
   .filter(r => lc(cellOf(r, 'Status')) === 'shortlisted' && !closedIds.has(String(cellOf(r, 'ID'))))
   .map(r => { const ms = toMs(cellOf(r, 'Posted Date')), page = ocCompanyLink(r);
     return { id: Number(cellOf(r, 'ID')) || cellOf(r, 'ID'), company: cellOf(r, 'Company'), role: cellOf(r, 'Role'), market: cellOf(r, 'Market'),
       job_link: cellOf(r, 'Job Link'), linkedin_link: ocLinkedIn(r) || (isLinkedInJob(cellOf(r, 'LinkedIn URL')) ? cellOf(r, 'LinkedIn URL') : ''), apply_link: cellOf(r, 'Apply Link'),
       posted: Number.isFinite(ms) ? new Date(ms).toISOString().slice(0, 10) : '', has_company_link: !!page, pick: pickRankOf(cellOf(r, 'Next Action')) || 0,
-      ...notPickOf(cellOf(r, 'Notes')) }; })
+      ...notPickOf(cellOf(r, 'Notes')), ...seniorFillOf(cellOf(r, 'Role'), cellOf(r, 'Notes')) }; })
   .sort((a, b) => Number(a.id) - Number(b.id));
 // every Pipeline row for the planner (pipeline_<date>.json in files_dir; the 09:00 review task
 // copies it to private/Applications/<date>/pipeline.json). closed: { id: status } for rows this run closes (Expired).

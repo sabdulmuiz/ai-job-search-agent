@@ -13,7 +13,7 @@ const compact = s => lc(s).replace(/&/g, 'and').replace(/[^a-z0-9]/g, '');
 const name = compact(c.company);
 // the name without endings such as Co, Ltd or Group ("Cove Co" -> cove.com)
 const core = compact(lc(c.company).replace(/\b(co|company|inc|ltd|limited|llc|plc|gmbh|group|holdings?|technologies|technology|tech|labs|hq|fz-?llc|fze)\b\.?/g, ' '));
-const NOT_OWN = /(linkedin|glassdoor|indeed|bayt|gulftalent|naukri|wikipedia|crunchbase|facebook|instagram|twitter|x\.com|youtube|tamarind works|zoominfo|bloomberg|pitchbook|tracxn|craft\.co|dnb\.com|apollo\.io|rocketreach|wellfound|builtin|levels\.fyi|ambitionbox|comparably|owler|google|apple\.com|play\.google|medium\.com|reddit)/i;
+const NOT_OWN = /(linkedin|glassdoor|indeed|bayt|gulftalent|naukri|wikipedia|crunchbase|facebook|instagram|twitter|x\.com|youtube|calder point|zoominfo|bloomberg|pitchbook|tracxn|craft\.co|dnb\.com|apollo\.io|rocketreach|wellfound|builtin|levels\.fyi|ambitionbox|comparably|owler|google|apple\.com|play\.google|medium\.com|reddit)/i;
 const PREFIX = /^(www|careers|career|jobs|job|apply|join|work|en|ar)\./;
 const siteOf = h => { let x = lc(h); while (PREFIX.test(x)) x = x.replace(PREFIX, ''); return x; };
 const named = h => { const label = compact(siteOf(h).split('.')[0]); return !!label && !!name && (label === name || (core.length >= 3 && label === core) || (name.length >= 4 && label.startsWith(name)) || (label.length >= 5 && name.startsWith(label))); };

@@ -1,5 +1,5 @@
 // Checks the 21 Nov 2026 fix list outside n8n, on made-up and quoted postings: the years range on a senior title,
-// residence wording (Fallowmere), years of residence are not years of experience, Google redirect links, the " | second name" cut,
+// residence wording (Heronsgate Labs), years of residence are not years of experience, Google redirect links, the " | second name" cut,
 // agencies, and the LinkedIn spacing guard's config.
 // Usage: node test/check_rules_06.mjs
 import fs from 'node:fs';
@@ -21,10 +21,10 @@ ok(!!H.yearsRangeSenior('Senior Revenue Analyst', 'You bring 3 to 5 years of exp
 // item 13: years of residence, citizenship or clearance are not years of experience
 ok(!(H.yearsIn('SC clearance requires 5 years (continuous) residence in the UK. 2+ years of experience in analytics.').n > 3), 'Accenture: "5 years (continuous) residence" is not experience');
 ok(!(H.yearsIn('You must have lived in the UK for the last 5 years to obtain clearance.').n > 3), '"lived in the UK for the last 5 years": not experience');
-// item 10: Fallowmere's wording (Market Other, limited to Lisbon and Madrid)
+// item 10: Heronsgate Labs's wording (Market Other, limited to Lisbon and Madrid)
 const pleo = 'GTM Enablement Associate. This role is based in Lisbon or Madrid. To be considered, you must already be based in Portugal or Spain with a valid right to work, as we cannot sponsor a visa for this role.';
 const rp = H.residenceNeeded(pleo, 'Other');
-ok(!!rp && /Portugal|Spain/.test(rp.country || '') && /already be based in|cannot sponsor a visa/i.test(rp.quote || ''), `Fallowmere: held "Needs ${rp && rp.country} residence or work permit" ("${rp && rp.quote}")`);
+ok(!!rp && /Portugal|Spain/.test(rp.country || '') && /already be based in|cannot sponsor a visa/i.test(rp.quote || ''), `Heronsgate Labs: held "Needs ${rp && rp.country} residence or work permit" ("${rp && rp.quote}")`);
 ok(!!H.residenceNeeded('We are unable to offer visa sponsorship for this position. Based in Dublin.', 'Ireland') && !!H.residenceNeeded('Candidates must be based in Ireland or the UK and have the right to work there.', 'Ireland'), '"unable to offer visa sponsorship" and "based in X or Y ... right to work" are held');
 ok(!H.residenceNeeded('This role is based in Dubai. You will join our analytics team.', 'UAE'), '"based in <city>" alone counts for nothing');
 // item 12: Google redirect links
@@ -32,7 +32,7 @@ ok(H.googleRedirect('https://www.google.com/url?q=https://boards.greenhouse.io/x
   && H.googleRedirect('https://boards.greenhouse.io/x/jobs/1') === null, 'Google redirect: real link taken; opaque goto link gives none; other links untouched');
 ok(H.srcDrop({ title: 'Business Analyst', market: 'UAE', link: '', company_link: '' }) === 'no link' && H.srcDrop({ title: 'https://www.google.com/goto?url=X', market: 'UAE', link: 'https://x.example/1' }) === 'link as title', 'source roles: no link or a link as title are dropped before any page is read');
 // item 14: " | second name"
-ok(H.coName('HERONSGATE LABS | Academy to Innovate HR') === 'HERONSGATE LABS' && H.coName('Ashgrove Mobility | فانز باس') === 'Ashgrove Mobility' && H.coName('HERONSGATE LABS ｜ Academy') === 'HERONSGATE LABS', '" | second name" is cut (any bar character)');
+ok(H.coName('KINGSMOOR DATA | Academy to Innovate HR') === 'KINGSMOOR DATA' && H.coName('Ashgrove Mobility | فانز باس') === 'Ashgrove Mobility' && H.coName('KINGSMOOR DATA ｜ Academy') === 'KINGSMOOR DATA', '" | second name" is cut (any bar character)');
 // items 1, 9: agencies
 ok(!!H.agencyWhy('Jumpstart', 'GTM Retention', '') && !!H.agencyWhy('Harnham', 'BI Analyst', '') && !!H.agencyWhy('HR Ways - Hiring Tech Talent', 'Associate', '') && !!H.agencyWhy('360 Search', 'Sales Ops', ''), 'Jumpstart, Harnham, HR Ways and 360 Search count as agencies');
 // item 17: LinkedIn spacing

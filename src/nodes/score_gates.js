@@ -141,7 +141,7 @@ for (const p of s.postings) {
   const otherEmp = !agW ? otherEmployer(s.company, p.description) : '';
   if (otherEmp && tier === 'A') { tier = 'B'; model_note = [model_note, `Tier B at most: the posting's text names another employer (${otherEmp}), so ${s.company} looks like an agency or job board. Apply through ${otherEmp} if you can.`].filter(Boolean).join(' '); }
   else if (otherEmp) model_note = [model_note, `The posting's text names another employer (${otherEmp}): ${s.company} looks like an agency or job board.`].filter(Boolean).join(' ');
-  // placed with a client of the company (Linden Row's investment-bank BA): Tier B at most, with a note
+  // placed with a client of the company (Tamarind Works's investment-bank BA): Tier B at most, with a note
   const clientQ = !agW && !otherEmp ? clientPlacement(p.description) : '';
   if (clientQ && tier === 'A') { tier = 'B'; model_note = [model_note, `Tier B at most: the posting places you with a client of ${s.company} ("${clientQ}"), so the real employer is not named.`].filter(Boolean).join(' '); }
   else if (clientQ) model_note = [model_note, `The posting places you with a client of ${s.company} ("${clientQ}"): the real employer is not named.`].filter(Boolean).join(' ');

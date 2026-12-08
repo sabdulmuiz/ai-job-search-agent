@@ -72,7 +72,7 @@ const C = {
     score_desc_chars: 6000,       // characters of each description sent for scoring (responsibilities and requirements: usefulText)
     max_tokens_draft: 1400
   },
-  prompt_versions: { score: 'score-v48', outreach: 'outreach-v23' },  // bump when you edit a prompt or the scoring rules
+  prompt_versions: { score: 'score-v48', outreach: 'outreach-v24' },  // bump when you edit a prompt or the scoring rules
 
   // --- Caps (bounded daily batches, best candidates first)
   caps: {
@@ -215,7 +215,7 @@ const C = {
       prefer: ['un plus', 'un atout', 'souhaité', 'souhaitable'] }
   },
   // a posting written in one of these languages (its common words outnumber English ones: at least min_hits, and
-  // ratio x the English count) is held as that language required, whatever it says about languages (KINGSMOOR DATA, 19 Nov 2026)
+  // ratio x the English count) is held as that language required, whatever it says about languages (LOWTHER ANALYTICS, 19 Nov 2026)
   languages_written: {
     min_hits: 12, ratio: 2,
     english: ['the', 'and', 'you', 'with', 'for', 'our', 'will', 'your', 'are', 'this', 'that', 'have', 'from', 'what', 'who', 'work', 'team', 'about'],
@@ -253,7 +253,7 @@ const C = {
       'Marketo': ['marketo'],
       'Microsoft Dynamics': ['dynamics 365', 'microsoft dynamics', 'dynamics crm']
     },
-    // requirements read as patterns (a sentence that is not nice-to-have). Years of quota sales or selling (Cobalt Harbour's
+    // requirements read as patterns (a sentence that is not nice-to-have). Years of quota sales or selling (Elmstead Insights's
     // "at least 3 years of sales experience with a revenue quota"); sales operations, enablement and analytics years do not count.
     gap_patterns: {
       'quota sales experience': ['\\b\\d+\\s*\\+?\\s*(?:or more\\s+)?years?[\'\u2019]?\\s+(?:of\\s+)?(?:experience\\s+(?:in|of|with)\\s+)?(?:[a-z0-9-]+\\s+){0,3}?(?:sales|selling)\\b(?!\\s*(?:and\\s+marketing\\s+)?(?:operations|ops|enablement|analytics|analysis|support|strategy|engineering|engineer|systems|data|reporting|planning|finance|admin|excellence))',
@@ -444,7 +444,8 @@ const C = {
         // "don't have any relevant opportunities", "decided not to move forward" and the planner's list (missed on 30 Nov and 2 Dec)
         'not be proceeding', 'not proceeding with your', 'no relevant opportunities', 'any relevant opportunities that fit', 'not progressed', 'not be progressed',
         'decided to pursue other', 'pursue other candidates', 'proceed with other candidates', 'progress with other candidates', 'selected other candidates',
-        'chosen other candidates', 'other candidates whose', 'other candidates who more closely'],
+        'chosen other candidates', 'other candidates whose', 'other candidates who more closely',
+        'won\'t be progressing', 'won\u2019t be progressing', 'not be progressing your', 'won\'t be moving forward', 'won\u2019t be moving forward'],   // "we won't be progressing your application further this time"
       rejection_patterns: ['\\bnot\\b[^.!?]{0,40}\\bmove forward\\b'],   // "not ... move forward" in one sentence
       interview: ['invite you to an interview', 'invite you to interview', 'invitation to interview', 'interview invitation', 'schedule an interview',
         'schedule a call', 'book a time', 'calendly.com/', 'phone screen', 'like to speak with you', 'like to invite you', 'availability for an interview', 'first round interview', 'first-round interview'],
@@ -565,7 +566,9 @@ const C = {
   // the posting places you with a client of the company (the employer behind it is not named): Tier B at most, with a note
   client_placement: ['\\bjoin(?:ing)?\\s+a\\s+(?:leading|global|major|top[- ]tier|tier[- ]1|large|well[- ]known|prestigious)\\s+(?:[A-Za-z&-]+\\s+){0,3}?[A-Za-z&-]+[\'\u2019]s\\b',
     '\\bon behalf of (?:our|a|one of our)\\s+(?:\\w+\\s+){0,2}?clients?\\b', '\\b(?:at|on)\\s+(?:the|our)\\s+client(?:[\'\u2019]s)?\\s+(?:site|premises|offices?)\\b',
-    '\\bclient[- ]site\\b', '\\b(?:placed|deployed|seconded)\\s+(?:with|at|to)\\s+(?:a|our|one of our)\\s+(?:\\w+\\s+){0,2}?clients?\\b'],
+    '\\bclient[- ]site\\b', '\\b(?:placed|deployed|seconded)\\s+(?:with|at|to)\\s+(?:a|our|one of our)\\s+(?:\\w+\\s+){0,2}?clients?\\b',
+    // "open to relocation within the UK based on client project requirements"
+    '\\brelocat\\w*\\b[^.\\n]{0,60}?\\b(?:based on|depending on|according to|in line with)\\s+(?:the\\s+)?clients?(?:[\'\u2019]s?)?\\s+(?:project\\s+)?(?:requirements|needs)\\b'],
   task_job: {
     enabled: true,
     strong: ['\\bjob\\s+assistance(?:\\s+service)?\\b', '\\bhome[- ]based\\s+(?:\\w+\\s+)?tasks?\\b', '\\bregistration\\s+fees?\\b', '\\bprocessing\\s+fees?\\b',
@@ -738,7 +741,7 @@ const C = {
       'Talent International', 'Xpertise Recruitment', 'Hydrogen Group', 'Nicholson Glover', 'Pure Search', 'Stott and May', 'Burns Sheehan', 'Understanding Recruitment',
       'Akkodis', 'Advanced Resource Managers', 'DSJ Global',
       'eir business talent', 'eir evo talent', 'itContracting', 'HR Ways', 'TALENTMATE', 'Connexus Recruit',
-      'Swisslinx', 'Infinity Quest', 'Wave Visas'],   // Swisslinx (all regions), Infinity Quest, Wave Visas (immigration go-betweens)
+      'Swisslinx', 'Infinity Quest', 'Wave Visas', 'CFO Insights', 'United Media', 'Private Equity Insights'],   // lead-generation posters (dozens of near-identical ads a run)   // Swisslinx (all regions), Infinity Quest, Wave Visas (immigration go-betweens)
    // TALENTMATE (job board posting for Veremark), Connexus Recruit   // HR Ways (Pakistan); Jumpstart is a graduate marketplace (employer named later)   // eir's IT recruitment arm (ads say "with our client")
     name_words: ['recruitment', 'recruiting', 'recruiters', 'staffing', 'search', 'resourcing', 'headhunting', 'headhunters', 'talent solutions', 'personnel', 'placement', 'placements', 'executive search',
       'immigration', 'visa', 'visas'],   // immigration and visa go-betweens

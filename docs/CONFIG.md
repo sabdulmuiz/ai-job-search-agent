@@ -37,7 +37,7 @@ Private values (your profile, target lists, the run-link token, your e-mail addr
 | `llm.temperature_score` | `0` | scoring: no randomness, so the same posting gets the same points |
 | `llm.seed_score` | `7` | fixed seed for scoring, sent to slots with seed: true (Groq honours it on a best-effort basis) |
 | `llm.score_desc_chars` | `6000` | characters of each description sent for scoring (responsibilities and requirements: usefulText) |
-| `prompt_versions` | `{ score: 'score-v48', outreach: 'outreach-v23' }` | bump when you edit a prompt or the scoring rules |
+| `prompt_versions` | `{ score: 'score-v48', outreach: 'outreach-v24' }` | bump when you edit a prompt or the scoring rules |
 
 ### Caps (bounded daily batches, best candidates first)
 

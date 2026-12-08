@@ -136,7 +136,7 @@ targets.forEach((r, idx) => {
   const tracks = tracksForFit(cellOf(r, 'Track Fit', 'Track'));   // Multiple or empty = all; GTM also brings SALES
   const seen = [toMs(cellOf(r, 'Last Researched')), lastAgent.get(normName(company))].filter(Number.isFinite);
   const last_ms = seen.length ? Math.max(...seen) : NaN;
-  // a row the job sources added carries the agent's Job Link too (Wolseley, Granite Arc ... were taken as your own links)
+  // a row the job sources added carries the agent's Job Link too (Wolseley, Starling Grove ... were taken as your own links)
   const agentRow = /added by the agent from (discovery|job sources)/i.test(cellOf(r, 'Notes')) && !/\bmy link\b/i.test(cellOf(r, 'Notes'));
   const sourceRow = /added by the agent from job sources/i.test(cellOf(r, 'Notes'));   // a role-first company
   const c = {

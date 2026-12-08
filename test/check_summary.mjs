@@ -24,7 +24,7 @@ const B = { run_row: { run_id: 'r1', companies_in: 9, roles_scored: 12, holds: 3
     { rank: 16, backup: true, provisional: false, company: 'Lantern <Labs>', role: 'Data Analyst', market: 'UK', fit: 86, job_link: 'https://lantern.example/jobs/10', pack: '' }],
   pipeline_rows: [{ Company: 'Harbor Analytics', Role: 'RevOps Analyst', Market: 'UAE', Tier: 'A', 'Fit Score': 92, 'Apply Link': 'https://harbor.example/jobs/8' }], outreach_rows: [{}], expired: [] };
 const nodes = { 'Build Run Output': [B], 'Inbox Match': [{ summary: { write: false, matched: [{ type: 'rejection', company: 'Hollowell Foods' }], not_matched: [{}] } }],
-  'Read Pipeline': [{ Company: 'Westbrook Talent', Role: 'Analyst', 'Applied Date': XL - 1 }, { Company: 'Old', Role: 'X', 'Applied Date': XL - 3 }],
+  'Read Pipeline': [{ Company: 'Halcyon Markets', Role: 'Analyst', 'Applied Date': XL - 1 }, { Company: 'Old', Role: 'X', 'Applied Date': XL - 3 }],
   'Read Outreach': [{ Name: 'Sami Noor', Company: 'Quiet Co', 'Reply Date': XL - 1 }] };
 
 // ---- off, dry run ----
@@ -38,7 +38,7 @@ ok(m.message.subject === 'Job agent, Wed 18 Nov: 1 roles ready to apply (target 
   'subject and the one recipient: ' + m.message.subject);
 ok(/<a href="https:\/\/harbor\.example\/jobs\/8">job<\/a>/.test(h) && /posted 2d ago/.test(h) && /Lena Park<\/a>, note ready/.test(h) && /<i>Reserve<\/i>: <b>Lantern &lt;Labs&gt;<\/b>/.test(h),
   'candidates with job and LinkedIn links, posted Xd ago, contact; reserves marked; text escaped');
-ok(/Applications: Westbrook Talent \(Analyst\)/.test(h) && /Replies: Sami Noor at Quiet Co/.test(h) && /rejection from Hollowell Foods \(preview only/.test(h), "yesterday's applications and replies, and the inbox matches");
+ok(/Applications: Halcyon Markets \(Analyst\)/.test(h) && /Replies: Sami Noor at Quiet Co/.test(h) && /rejection from Hollowell Foods \(preview only/.test(h), "yesterday's applications and replies, and the inbox matches");
 ok(/Groq: 150,000 tokens used today/.test(h) && /Serper credits left: 250/.test(h) && !/Hunter credits/.test(h), 'warnings: Groq past half the allowance, Serper under 300');
 ok(!/token=|webhook|run_link|\/webhook\//i.test(h), 'no link that starts a run, and no token');
 

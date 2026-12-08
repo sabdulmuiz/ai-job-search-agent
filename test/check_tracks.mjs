@@ -239,7 +239,7 @@ ok(withTilt.length === 12 && withTilt.every(x => !/linkedin/i.test(x.q) && x.tbs
 ok(withTilt.every(x => wc(x.q) <= 32), 'discovery queries with the board sites still fit in 32 words');
 const bp = u => H(`return JSON.stringify(boardPostingId(${JSON.stringify(u)}))`);
 ok(bp('https://job-boards.greenhouse.io/wadipay/jobs/4099990011') === '["greenhouse","4099990011"]' && bp('https://jobs.ashbyhq.com/duneledger.com/6c1f2d3e-aaaa-4bbb-8ccc-123456789abc') === '["ashby","6c1f2d3e-aaaa-4bbb-8ccc-123456789abc"]'
-  && bp('https://jobs.lever.co/zopa/0b9f1a2c-1111-4222-8333-444455556666') === '["lever","0b9f1a2c-1111-4222-8333-444455556666"]' && bp('https://apply.workable.com/starlinggrove/j/AB12CD34EF/') === '["workable","ab12cd34ef"]'
+  && bp('https://jobs.lever.co/zopa/0b9f1a2c-1111-4222-8333-444455556666') === '["lever","0b9f1a2c-1111-4222-8333-444455556666"]' && bp('https://apply.workable.com/bramblecote/j/AB12CD34EF/') === '["workable","ab12cd34ef"]'
   && bp('https://job-boards.greenhouse.io/wadipay') === 'null' && bp('https://www.linkedin.com/jobs/view/4099990001') === 'null',
   'boardPostingId: a single job on Greenhouse, Ashby, Lever or Workable; a board front page or LinkedIn is not one');
 const collect = items => new Function('$input', '$', read('discovery_collect.js').replace('//@helpers', helpers))({ all: () => items.map(j => ({ json: j })) },
@@ -265,7 +265,7 @@ ok(rw('Account Executive Manager, North America', 'Other', 'US') === '', 'a Nort
 const lq = H("return languageCheck('Who You Are: Fluent Polish & English, with 2 years in sales.').required[0]");
 { const nl = 'Medewerker rapportage & analyse. Als medewerker rapportage en analyse ben jij verantwoordelijk voor de rapportages van onze afdeling. Je werkt met Power BI en SQL en je bent een teamspeler. Wat vragen wij van jou? Een afgeronde hbo-opleiding, ervaring met data en een analytische blik. Wat bieden wij? Een goed salaris en een fijne werkplek bij een organisatie die er voor de zorg is.';
   const en = 'Revenue Operations Analyst. You will work with our sales team and the data team to build reports. Over ons: wij zijn een snelgroeiend bedrijf in de zorg met een team van 50 mensen. You have 2 years of experience with Salesforce and SQL, and you are a great communicator who loves to work with the team on what matters.';
-  ok(lc7(nl).required.some(r => r.language === 'Dutch' && /written in Dutch/.test(r.quote)) && !lc7(en).required.length, 'score-v30: a posting written in Dutch is Dutch required (KINGSMOOR DATA); an English posting with a Dutch "about us" line is not'); }
+  ok(lc7(nl).required.some(r => r.language === 'Dutch' && /written in Dutch/.test(r.quote)) && !lc7(en).required.length, 'score-v30: a posting written in Dutch is Dutch required (LOWTHER ANALYTICS); an English posting with a Dutch "about us" line is not'); }
 ok(lq && lq.language === 'Polish' && /Fluent Polish/.test(lq.quote), `a language hold quotes the sentence that gives the reason ("${lq && lq.quote}")`);
 ok(H("return prettySlug('harbourline')") === 'Harbourline' && H("return nameFitsSlug('Harlingen', 'harbourline')") === false && H("return nameFitsSlug('Harbour Line', 'harbourline')") === true,
   'discovery: a search-result name that does not fit the board slug is not used');
