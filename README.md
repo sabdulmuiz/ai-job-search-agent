@@ -209,7 +209,7 @@ Bug reports, new careers-site readers and adaptations for other countries are we
 
 - [Jake Gutierrez's LaTeX resume template](https://github.com/jakegut/resume) (MIT), which every CV is built on.
 - [n8n](https://n8n.io) and [Claude Code](https://claude.com/claude-code), which the agent runs on.
-- The [AI Job Search](https://github.com/ai-job-search-dev/ai-job-search) project, whose README and mascot idea inspired this one.
+- The [AI Job Search](https://github.com/ai-job-search-dev/ai-job-search) project, whose idea inspired this one.
 
 ## Licence
 
