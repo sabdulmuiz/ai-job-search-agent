@@ -12,7 +12,9 @@ let sites = [];
 try {
   const all = ($('Build Board Checks').first().json || {}).careers_sites || [];
   // the browser fallback lists of job-system rows are read every morning too, so a blocked day still has them
-  sites = [...all.filter(r => r.ats === 'browser'), ...all.filter(r => r.ats !== 'browser' && r.fallback).map(r => ({ ...r, ats: 'browser', slug: r.fallback }))];
+  sites = [...all.filter(r => r.ats === 'browser'), ...all.filter(r => r.ats !== 'browser' && r.fallback).map(r => ({ ...r, ats: 'browser', slug: r.fallback })),
+    // a Dayforce job list is built in the visitor's browser; the browser run reads it for the Dayforce reader
+    ...all.filter(r => r.ats === 'dayforce').map(r => ({ ...r, ats: 'browser', slug: 'jobs.dayforcehcm.com/en-US/' + r.slug }))];
 } catch (e) { sites = []; }
 if ((CFG.browser_reader || {}).enabled !== false && sites.length)
   out.push(file('browser_sites.json', sites.map(r => ({ board: r.slug, url: `https://${r.slug}`, companies: r.companies || [] }))));

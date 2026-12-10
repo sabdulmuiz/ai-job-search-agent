@@ -73,7 +73,7 @@ const fa = title => H.fitAdjust({ title, text: 'You have experience with SQL.', 
 const st = fa('Staff Data Analyst'), sr = fa('Senior Data Analyst'), plain = fa('Data Analyst'), staffing = fa('Staffing Analyst');
 ok(st.total === sr.total && st.total === C.fit_adjust.senior && /staff/i.test(st.note), 'item 5: "Staff Data Analyst" gets the same senior fit cut as "Senior" (' + st.total + ', ' + st.note + ')');
 ok(plain.total === 0 && staffing.total === 0, 'item 5: "Data Analyst" and "Staffing Analyst" get no senior cut');
-ok(C.prompt_versions.score === 'score-v48', 'item 5: a scoring change: score-v48');
+ok(/^score-v4[89]$/.test(C.prompt_versions.score), 'item 5: a scoring change: score-v48 (or later)');
 
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED');
 process.exit(fails ? 1 : 0);

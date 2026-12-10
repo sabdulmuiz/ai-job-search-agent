@@ -20,10 +20,21 @@ TOKEN=$(cat "$DIR/token")
 # Check every 3 minutes until a full wake or the charger is connected; give up at 12:00 with a log line.
 # pmset is only read here; its settings and keep-awake are left alone.
 on_batt() { /usr/bin/pmset -g batt 2>/dev/null | grep -q "Battery Power"; }
-dark_wake() { /usr/bin/pmset -g log 2>/dev/null | grep -E "[[:space:]](DarkWake|Wake)[[:space:]]+(DarkWake from|Wake from)" | tail -1 | grep -q "DarkWake from"; }
+# asleep = no graphics in IOPMrootDomain's System Capabilities right now (a dark wake); the pmset log's last wake only
+# when ioreg gives nothing. On 10 Dec the log's last wake was a full one from the night before while the Mac slept on battery.
+dark_wake() {
+  local c; c=$(/usr/sbin/ioreg -n IOPMrootDomain -r -d 1 2>/dev/null | sed -n 's/.*"System Capabilities" = \([0-9]*\).*/\1/p' | head -1)
+  if [ -n "${JOB_AGENT_FAKE_CAPS:-}" ]; then c="$JOB_AGENT_FAKE_CAPS"; fi
+  if [ -n "$c" ]; then [ $((c & 2)) -eq 0 ]; return; fi
+  /usr/bin/pmset -g log 2>/dev/null | grep -E "[[:space:]](DarkWake|Wake)[[:space:]]+(DarkWake from|Wake from)" | tail -1 | grep -q "DarkWake from"; }
 GIVE_UP="${JOB_AGENT_GIVE_UP:-1200}"
 while on_batt && dark_wake; do
-  if [ "$((10#$(date +%H%M)))" -ge "$((10#$GIVE_UP))" ]; then log "not started: Mac never fully woke (on battery after a dark wake until 12:00)"; echo "$TODAY" > "$DIR/last_day"; exit 0; fi
+  if [ "$((10#$(date +%H%M)))" -ge "$((10#$GIVE_UP))" ]; then
+    log "not started: Mac never fully woke (on battery after a dark wake until 12:00)"; echo "$TODAY" > "$DIR/last_day"
+    # tell the run guard (power=asleep): it makes no Graph call, keeps a "battery / asleep" Runs row for the next run
+    # and sends the usual failure email. Nothing runs.
+    printf 'header = "X-Agent-Token: %s"\n' "$TOKEN" | curl -s -m 60 -G "$URL" --config - --data-urlencode "kind=catchup" --data-urlencode "power=asleep" >/dev/null 2>&1
+    exit 0; fi
   sleep 180
 done
 POWER=mains; on_batt && POWER=battery

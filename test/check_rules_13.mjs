@@ -33,7 +33,7 @@ ok(/join a leading Investment Bank/.test(H.clientPlacement('You will join a lead
 ok(!!H.clientPlacement('We are recruiting on behalf of our client, a fintech in London.') && !!H.clientPlacement('The role is based at the client site in Reading.'), 'c: "on behalf of our client" and "at the client site" count');
 ok(H.clientPlacement('Join a fast-growing team and help our clients grow revenue.') === '', 'c: talking about the company\'s own clients is not a placement');
 const sg = read('score_gates.js');
-ok(/clientPlacement\(p\.description\)/.test(sg) && /places you with a client of/.test(sg), 'c: Score & Gates keeps a client placement at Tier B at most, with a note');
+ok(/clientPlacement\(p\.description(?:, s\.company)?\)/.test(sg) && /places you with a client of/.test(sg), 'c: Score & Gates keeps a client placement at Tier B at most, with a note');
 
 // ---- d: graduate associate and intake-year titles ----
 ok(!!H.excludedTitle('Graduate Associate - Technical Consultant 2027'), 'd: "Graduate Associate - Technical Consultant 2027" is excluded: ' + H.excludedTitle('Graduate Associate - Technical Consultant 2027'));

@@ -411,7 +411,10 @@ http.createServer((req, res) => {
       return send(200, { value: (ALERT_MAIL[from] || []).map((html, i) => ({ id: from + '-' + i, subject: 'job alert', from: { emailAddress: { address: from } }, receivedDateTime: ago(0.1), body: { contentType: 'html', content: html } })) });
     }
     if (p[0] === 'apify' && p[1] === 'users') return send(200, { data: { usageCycle: { startAt: CYCLE_START, endAt: new Date(Date.parse(CYCLE_START) + 29.99 * DAY).toISOString() }, totalUsageCreditsUsdAfterVolumeDiscount: 0.3 } });
-    if (p[0] === 'apify' && p[1] === 'actor-runs') return send(200, { data: { items: [] } });
+    // the career-site trial: a run that already finished, its dataset (test/fixtures/career_sites_sample.json), and a start
+    if (p[0] === 'apify' && p[1] === 'actor-runs' && p[2] && p[3] === 'dataset') return send(200, JSON.parse(fs.readFileSync(new URL('./fixtures/career_sites_sample.json', import.meta.url), 'utf8')));
+    if (p[0] === 'apify' && p[1] === 'actor-runs') return send(200, { data: { items: [{ id: 'mockcs-prev', actId: 'mock-career-sites', status: 'SUCCEEDED', startedAt: ago(1), usageTotalUsd: 0.23 }] } });
+    if (p[0] === 'apify' && p[1] === 'acts' && p[3] === 'runs') return send(201, { data: { id: 'mockcs-' + Date.now(), status: 'READY', startedAt: new Date().toISOString() } });
     if (p[0] === 'apify' && p[1] === 'acts') { const inp = JSON.parse(body || '{}'); return send(201, apifyActor(p[2], inp)); }
     if (p[0] === 'jsearch') { res.writeHead(200, { 'content-type': 'application/json', 'x-ratelimit-requests-remaining': '150' });
       return res.end(JSON.stringify({ status: 'OK', data: { jobs: u.searchParams.get('country') === 'gb' ? [] : [{ job_id: 'js1', job_title: 'Strategy Analyst', employer_name: 'Juniper Retail', job_city: 'Muscat', job_country: 'OM',

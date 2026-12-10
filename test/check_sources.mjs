@@ -261,8 +261,8 @@ ok(/'LinkedIn URL'/.test(read('expired_updates.js')) && /pipe_li/.test(read('bui
   'LinkedIn Job Link is one formula over LinkedIn URL (never a link of its own); existing rows get only their LinkedIn URL cell');
 // ---- score-v31 (8b): LinkedIn company search for the "Google only" targets ----
 { const B = C.sources.apify.budgets;
-  ok(B.company_search === 1.5 && B.linkedin_search === 2.5 && B.indeed === 2.5 && B.linkedin_details === 2 && Object.values(B).reduce((a, b) => a + b, 0) <= C.sources.apify.stop_usd,
-    'budgets since 5 Dec 2026: company search $1.50, details $2.00, Indeed $2.50, LinkedIn search $2.50 unchanged; all within the $9.00 stop');
+  ok(B.company_search === 1.5 && B.linkedin_search === 2.5 && B.indeed === 1.75 && B.career_sites === 0.75 && B.linkedin_details === 2 && Object.values(B).reduce((a, b) => a + b, 0) <= C.sources.apify.stop_usd,
+    'budgets since 5 Dec 2026: company search $1.50, details $2.00, Indeed $1.75 and career sites $0.75 (10 Dec trial), LinkedIn search $2.50 unchanged; all within the $9.00 stop');
   const tc = [{ Company: 'Gulfstone Advisory Middle East', Market: 'UAE', 'Careers Platform': 'Google only', Status: 'Researched' },
     { Company: 'Harbour Lane Bank', Market: 'UK', 'Careers Platform': 'Google only', 'Careers Board': 'blocked 2026-11-18: browser, HTTP 403', Status: 'To research' },
     { Company: 'Willow Freight', Market: 'UAE', 'Careers Platform': 'Greenhouse', Status: 'Researched' },

@@ -37,7 +37,7 @@ ok(find('Twin Name').match === 'several' && find('Twin Name', {}, new Set(['twin
 ok(find('Pebblebox', { Pebblebox: 'Digital Pebblebox Limited' }).match === 'confirmed' && find('Pebblebox', { Pebblebox: 'Digital Pebblebox Limited' }).org.name === 'Digital Pebblebox Limited', 'a confirmed brand -> legal name is used as is');
 ok(find('Pebblebox', { Pebblebox: '' }).match === 'confirmed' && !find('Pebblebox', { Pebblebox: '' }).org, 'confirmed as not a sponsor (empty legal name): No');
 ok(find('Widgetry', {}, new Set(['widgetry payments limited'])).org.name === 'Widgetry Payments Limited' && find('Widgetry').match !== 'tier A',
-  'a Tier A name that starts with the brand wins over an exact name that is someone else ("Fallowmere" = Fallowmere Payments Limited)');
+  'a Tier A name that starts with the brand wins over an exact name that is someone else ("Heronsgate Labs" = Heronsgate Labs Payments Limited)');
 ok(find('Unknown Widgets').match === 'none', 'not on the register: No');
 ok(['liquidation', 'administration', 'voluntary-arrangement', 'active proposal-to-strike-off'].every(s => H.CH_BAD.test(s)) && !H.CH_BAD.test('active'),
   'Companies House: liquidation, administration, voluntary arrangement and proposal to strike off mean No');

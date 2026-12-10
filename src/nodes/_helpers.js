@@ -511,13 +511,23 @@ const currentEmployers = o => {
   const sub = String((o && o.subtitle) || '').split('·').map(clean).filter(Boolean);
   if (sub.length >= 2) return [clean(sub[sub.length - 1])];   // the subtitle's company, when shown, decides alone
   const title = String((o && o.title) || '').replace(/\s*[|\-–]\s*linkedin\s*$/i, '');
-  const at = title.match(/\s(?:at|@)\s+(.+)$/i); if (at) out.push(at[1]);
+  const at = title.match(/\s(?:at|@)\s+(.+)$/i); if (at) out.push(at[1].split(/\s+[|\-–]\s+|,\s/)[0]);   // "at X | tagline" is X
   const parts = title.split(/\s+[-–|]\s+/); if (parts.length >= 2) out.push(parts[parts.length - 1]);
   const ex = String((o && o.snippet) || '').match(/Experience:\s*([^·\n]+?)(?:\s*·|\.\s|$)/i); if (ex) out.push(ex[1]);
   return [...new Set(out.map(clean).filter(Boolean))];
 };
 const companyWords = name => lc(name).split(/[^a-z0-9]+/).filter(w => w.length > 2 && !['the', 'and', 'inc', 'ltd', 'llc', 'group', 'company', 'limited', 'plc'].includes(w));
-const worksAtNow = (o, company) => { const w = companyWords(company); return !!w.length && currentEmployers(o).some(e => w.every(x => hasWord(e, x))); };
+// 9 Dec 2026 (fix request, item 5; Wrenfield Data vs Wrenfield Data Sport): the employer shown must be the company itself: every company word, and
+// no other word beyond legal and company suffixes and place words ("Corvid Group Ltd", "Calder Point UK" pass; "Wrenfield Data Sport" is not Wrenfield Data)
+const EMP_OK_WORDS = ['the', 'and', 'inc', 'ltd', 'llc', 'llp', 'plc', 'limited', 'corp', 'corporation', 'company', 'group', 'holdings', 'international', 'global', 'worldwide', 'gmbh', 'ag', 'bv', 'sa', 'pvt', 'private', 'pte', 'fze', 'fzco', 'fz', 'wll'];
+const sameEmployer = (e, company) => {
+  const w = companyWords(company);
+  if (!w.length || !w.every(x => hasWord(e, x))) return false;
+  const place = new Set((CFG.company_place_words || []).flatMap(p => lc(p).split(/[^a-z0-9]+/)));
+  const rest = lc(e).split(/[^a-z0-9]+/).filter(t => t.length > 2 && !w.includes(t) && !EMP_OK_WORDS.includes(t) && !place.has(t));
+  return !rest.length;
+};
+const worksAtNow = (o, company) => { const w = companyWords(company); return !!w.length && currentEmployers(o).some(e => sameEmployer(e, company)); };
 // a found contact is written only when the result shows the role's company as
 // their current one. The employer is read only where a result names it: the subtitle's company, "at/@ X" in the title,
 // the title's third part ("Name - Role - Company") or the snippet's "Experience: X". Any of those naming another company =
@@ -528,7 +538,7 @@ const shownEmployers = o => {
   if (sub.length >= 2) return [clean(sub[sub.length - 1])];
   const out = [];
   const title = String((o && o.title) || '').replace(/\s*[|\-–]\s*linkedin.*$/i, '');
-  const at = title.match(/\s(?:at|@)\s+(.+)$/i); if (at) out.push(at[1]);
+  const at = title.match(/\s(?:at|@)\s+(.+)$/i); if (at) out.push(at[1].split(/\s+[|\-–]\s+|,\s/)[0]);   // "at X | tagline" is X
   const parts = title.split(/\s+[-–|]\s+/); if (parts.length >= 3) out.push(parts[parts.length - 1]);
   const ex = String((o && o.snippet) || '').match(/Experience:\s*([^·\n]+?)(?:\s*·|\.\s|$)/i); if (ex) out.push(ex[1]);
   return [...new Set(out.map(clean).filter(Boolean))];
@@ -540,7 +550,7 @@ const contactCompanyWhy = (o, company) => {
   const formerRe = new RegExp(`\\b(?:ex|former(?:ly)?|previously|past)[\\s-]+(?:\\S+\\s+){0,4}?(?:at\\s+|@\\s*)?${w[0].replace(/[^a-z0-9]/g, '')}\\b`, 'i');
   if (formerRe.test(text)) return `marked as a former ${company} employee`;
   const emps = shownEmployers(o || {});
-  if (emps.length) return emps.some(e => w.every(x => hasWord(e, x))) ? '' : `current company shown as "${emps[0]}", not ${company}`;
+  if (emps.length) return emps.some(e => sameEmployer(e, company)) ? '' : `current company shown as "${emps[0]}", not ${company}`;
   const head = [o && o.title, String((o && o.subtitle) || '').split('·')[0]].filter(Boolean).join(' ');
   if (w.every(x => hasWord(head, x))) return '';
   return w.every(x => hasWord(text, x)) ? `${company} named only in the snippet, not as the current company` : `${company} not named`;
@@ -765,8 +775,10 @@ const visaOf = text => {
   if (/(visa|sponsorship)[^.]{0,40}\b(provided|offered|available|included|supported|covered)\b|\bwe (can |will |do )?sponsor\b|\b(employment|work|residence) visa\b[^.]{0,30}\b(provided|included|sponsored)\b/i.test(t)) return 'Yes';
   return 'Unknown';
 };
+// "£55,000pa", "£45,000PA", "£55kpa" read as yearly: a space goes between the figure and pa / p.a. / pcm, written in lower case
+const payGlue = s => String(s || '').replace(/(\d[kK]?)\s?(p\.?a\.?|pcm)(?![a-zA-Z])/gi, (m, n, w) => n + ' ' + w.toLowerCase());
 const salaryOf = text => {
-  const t = fixText(String(text || '')).replace(/\s+/g, ' ');
+  const t = payGlue(fixText(String(text || '')).replace(/\s+/g, ' '));
   const cur = '(?:AED|SAR|QAR|OMR|BHD|KWD|PKR|INR|USD|EUR|GBP|US\\$|\\$|€|£|Rs\\.?)';
   const num = '\\d[\\d,.]*\\d(?:\\s?[kK])?|\\d(?:\\s?[kK])?';
   const per = '(?:\\s?(?:per|a|an|/)\\s?(?:hour|hr|day|week|month|year|annum|yr|mo|daily|yearly)\\b|\\s?(?:hourly|daily|weekly|monthly|annually|yearly|p\\.?a\\.?|pcm)\\b)?';
@@ -811,7 +823,7 @@ const payShow = (txt, k) => {
   return i.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + (d ? '.' + (d.length === 1 ? d + '0' : d) : '');
 };
 const payFmt = (raw, market, postText) => {
-  const src = clean(fixText(raw == null ? '' : raw)).replace(/[•|].*$/, '').trim();
+  const src = payGlue(clean(fixText(raw == null ? '' : raw)).replace(/[•|].*$/, '').trim());
   if (!src) return { text: '', note: '' };
   let code = '';
   const cm = src.match(new RegExp(`\\b(${PAY_CODES.join('|')})\\b`));
@@ -1012,6 +1024,13 @@ const PLATFORM_RULES = [
   ['bamboohr', /\/\/([a-z0-9-]+)\.bamboohr\.com/i, m => m[1]],
   ['breezy', /\/\/([a-z0-9-]+)\.breezy\.hr/i, m => m[1]],
   ['jobvite', /jobs\.jobvite\.com\/([a-z0-9_-]+)/i, m => m[1]],
+  // UKG Pro (UltiPro), ADP Workforce Now, Dayforce, Paylocity, Rippling and Gem
+  ['ukg', /\/\/((?:recruiting\d*)\.ultipro\.(?:com|ca))\/([A-Za-z0-9]+)\/JobBoard\/([0-9a-f-]{36})/i, m => `${m[1].toLowerCase()}/${m[2]}/${m[3].toLowerCase()}`],
+  ['adp', /\/\/(workforcenow(?:\.cloud)?\.adp\.com)\/mascsr\/default\/mdf\/recruitment\/recruitment\.html\?(?:[^"'#\s]*?&(?:amp;)?)?cid=([0-9a-f-]{36})/i, m => m[1].toLowerCase() === 'workforcenow.adp.com' ? m[2].toLowerCase() : `${m[1].toLowerCase()}|${m[2].toLowerCase()}`],
+  ['dayforce', /jobs\.dayforcehcm\.com\/[a-z]{2}-[A-Za-z]{2,4}\/((?!api\b)[a-z0-9_-]+)\/([A-Za-z0-9_-]+)/i, m => `${m[1].toLowerCase()}/${m[2]}`],
+  ['paylocity', /recruiting\.paylocity\.com\/recruiting\/jobs\/All\/([0-9a-f-]{36})/i, m => m[1].toLowerCase()],
+  ['rippling', /ats\.rippling\.com\/(?:[a-z]{2}-[A-Z]{2}\/)?((?!api\b)[a-z0-9_-]+)\/jobs/i, m => m[1].toLowerCase()],
+  ['gem', /(?:jobs\.gem\.com|api\.gem\.com\/job_board\/v0)\/((?!api\b|static\b)[a-z0-9_-]+)/i, m => m[1].toLowerCase()],
   ['cornerstone', /\/\/([a-z0-9-]+\.csod\.com)/i, m => m[1]],
   ['amazon', /\/\/(?:www\.)?amazon\.jobs/i, () => 'amazon.jobs']
 ];
@@ -1032,7 +1051,8 @@ const PLATFORM_SIGNS = [
 const PLATFORM_LABELS = { greenhouse: 'Greenhouse', lever: 'Lever', ashby: 'Ashby', workable: 'Workable', smartrecruiters: 'SmartRecruiters', pinpoint: 'Pinpoint',
   workday: 'Workday', oracle: 'Oracle', successfactors: 'SuccessFactors', phenom: 'Phenom', eightfold: 'Eightfold', icims: 'iCIMS', teamtailor: 'Teamtailor',
   avature: 'Avature', amazon: 'Amazon', radancy: 'Radancy', 'own site (JobPosting)': 'Own site (JobPosting)', taleo: 'Taleo', talentera: 'Talentera',
-  recruitee: 'Recruitee', personio: 'Personio', bamboohr: 'BambooHR', breezy: 'Breezy', jobvite: 'Jobvite', zoho: 'Zoho Recruit', jazzhr: 'JazzHR', browser: 'Browser', cornerstone: 'Cornerstone', 'own site': 'Own site' };
+  recruitee: 'Recruitee', personio: 'Personio', bamboohr: 'BambooHR', breezy: 'Breezy', jobvite: 'Jobvite', zoho: 'Zoho Recruit', jazzhr: 'JazzHR', browser: 'Browser', cornerstone: 'Cornerstone', 'own site': 'Own site',
+  ukg: 'UKG Pro', adp: 'ADP Workforce Now', dayforce: 'Dayforce', paylocity: 'Paylocity', rippling: 'Rippling', gem: 'Gem' };   // six more readers
 const platformLabel = p => PLATFORM_LABELS[p] || p || '';
 // a posting's closing date. Structured fields first (schema.org validThrough, Pinpoint deadline_at,
 // a board's own close date), then the wording: "closing date", "apply by", "applications close", "deadline". Returns an ISO
@@ -1202,7 +1222,7 @@ const slugCore = t => lc(t).replace(/\b(inc|ltd|limited|llc|gmbh|bv|b\.v|plc|co|
 const nameFitsSlug = (name, slug) => { const a = slugCore(name), b = slugCore(String(slug).replace(/^(join|workat|careersat)/i, '')); return !!a && !!b && (a.includes(b) || b.includes(a)); };
 const prettySlug = slug => String(slug || '').replace(/^(join)(?=[a-z]{3})/i, '').split(/[-_]+/).filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join(' ');
 // the company's real name for a board slug, read from the posting's own title or snippet ("Revenue Operations Manager
-// - UK at Fernhill Retail", "Westbrook Talent - RGM Data Analyst", "Data Analyst at Juniper Vale"): a piece that fits the slug wins; '' when none
+// - UK at Fernhill Retail", "Juniper Vale - RGM Data Analyst", "Data Analyst at Elmstead Insights"): a piece that fits the slug wins; '' when none
 const nameFromText = (slug, ...texts) => {
   const pieces = [];
   for (const t of texts) {
@@ -1411,7 +1431,7 @@ const agencyWhy = (company, title, text) => {
 const OTHER_EMP_SKIP = new Set(['company', 'description', 'about', 'us', 'the', 'job', 'overview', 'who', 'we', 'are', 'role', 'this', 'our', 'it', 'he', 'she', 'they', 'you', 'your', 'summary', 'position', 'opportunity', 'team', 'client', 'here', 'there', 'what', 'why', 'join']);
 const otherEmployer = (company, text) => {
   const t = String(text || '').slice(0, 4000), co = normName(company || '');
-  if (!co || !t) return '';
+  if (!co || !t || placementExempt(company)) return '';
   const re = /(?:^|[.!?:]\s+|\s)((?:[A-Z][A-Za-z0-9&'.-]*\s+){0,4}[A-Z][A-Za-z0-9&'.-]*)\s+is\s+(?:a|an)\s+(?:[\w&-]+\s+){0,7}?(?:company|scale-?up|start-?up|business|firm|platform|provider|leader|organisation|organization|brand|group|marketplace|fintech|consultancy|bank|retailer|manufacturer|developer|agency)\b/g;
   let m;
   while ((m = re.exec(t))) {
@@ -1429,9 +1449,15 @@ const otherEmployer = (company, text) => {
 // the posting places you with someone else's business ("join a leading Investment Bank's Global Markets Technology
 // division", "on behalf of our client", "based at the client site"): the employer behind the posting is not named. Returns the quote
 // ('' when none). Score Gates keeps such a role at Tier B at most, with a note (client_placement in Config).
-const clientPlacement = text => {
+// a consulting firm in client_placement_exempt (Accenture, EY, McKinsey ...) is never a placement or "another employer"
+// posting: its own staff work at clients. FDM-style "placed with one of our clients" postings are still caught.
+const placementExempt = company => {
+  const n = normName(company || ''); if (!n) return false;
+  return (CFG.client_placement_exempt || []).some(a => { const k = normName(a); return !!k && (n === k || n.startsWith(k + ' ')); });
+};
+const clientPlacement = (text, company = '') => {
   const t = String(text || '').slice(0, 6000);
-  if (!t) return '';
+  if (!t || placementExempt(company)) return '';
   for (const p of CFG.client_placement || []) { const m = t.match(new RegExp(p, 'i')); if (m) return quoteAround(t, m.index, m[0].length); }
   return '';
 };
@@ -1639,7 +1665,7 @@ const fixProfileNames = (text, names) => {
 };
 // ---- UK sponsor check: the GOV.UK Register of Licensed Sponsors (Workers) ----
 // A name's matching key, the way your shortlist matched names: lower case, "&" as "and", punctuation dropped, and the
-// legal words Ltd / Limited / PLC / LLP / UK / Group / Holdings / The left out. "Fallowmere Payments Limited" -> "wise payments".
+// legal words Ltd / Limited / PLC / LLP / UK / Group / Holdings / The left out. "Heronsgate Labs Payments Limited" -> "wise payments".
 // "International" is a legal word too, and accents are ignored ("Mölnlycke" = "Molnlycke").
 const SPONSOR_DROP = new Set(['limited', 'ltd', 'plc', 'llp', 'lp', 'llc', 'inc', 'incorporated', 'uk', 'group', 'holdings', 'holding', 'the', 'international']);
 const unaccent = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -1713,7 +1739,7 @@ const sponsorByFull = (reg, name) => {
 // then names that start with it. Your shortlist's Tier A names count as confirmed. Several possible names = Check.
 //   reg: sponsorIndex(...); confirmed: { brand (any case) -> register name, or '' = not a sponsor }; tierA: Set of lower-case names
 // a same-brand UK entity. A register name that is the brand followed only by these words
-// ("Sablewood Tech Payments UK Ltd", "Clay Labs UK Ltd", "Redwing Security Online Limited", "pinecrestfinance.com Ltd") is the brand's own UK company.
+// ("Sablewood Tech Payments UK Ltd", "Clay Labs UK Ltd", "Ashgrove Mobility Online Limited", "oakridgecommerce.com Ltd") is the brand's own UK company.
 const SAME_BRAND_WORDS = new Set(['payments', 'technology', 'technologies', 'tech', 'solutions', 'software', 'systems', 'labs', 'digital',
   'operations', 'markets', 'transportation', 'organisation', 'organization', 'online', 'platform', 'platforms', 'services', 'industry',
   'industries', 'europe', 'emea', 'global', 'com', 'co', 'io', 'ai', 'company', 'corporation', 'corp']);
@@ -1753,7 +1779,7 @@ const sponsorFind1 = (brand, reg, confirmed, tierA) => {
   }
   if (!k) return { match: 'none', org: null, why: 'no name' };
   // your Tier A names count as confirmed: one whose name is the brand, or starts with it, wins over any other match
-  // ("Fallowmere" = "Fallowmere Payments Limited", not the charity "WISE"; "Glenwood Telecom" = "Glenwood Telecom Technologies UK Limited")
+  // ("Heronsgate Labs" = "Heronsgate Labs Payments Limited", not the charity "WISE"; "Willowmere Group" = "Willowmere Group Technologies UK Limited")
   if (tierA && tierA.size) {
     const hits = new Set();
     for (const key of [k, 'c:' + k.replace(/ /g, '')]) for (const o of reg.index.get(key) || []) if (tierA.has(lc(o.name))) hits.add(o);
@@ -1770,7 +1796,7 @@ const sponsorFind1 = (brand, reg, confirmed, tierA) => {
   }
   const loose = [];
   for (const [key, list] of reg.index) if (!key.startsWith('c:') && key.startsWith(k + ' ')) { loose.push(...list); if (loose.length > 60) break; }
-  // none starts with it: a licensed name that contains it as a word ("Stonebridge Capital" in "Digital Stonebridge Capital Limited"), when there are a few
+  // none starts with it: a licensed name that contains it as a word ("Redwing Security" in "Digital Redwing Security Limited"), when there are a few
   if (!loose.length) {
     const inside = [];
     for (const [key, list] of reg.index) if (!key.startsWith('c:') && (' ' + key + ' ').includes(' ' + k + ' ')) inside.push(...list.filter(o => o.sw === 'A'));
@@ -1824,7 +1850,7 @@ const legalOrg = (reg, names) => {
 };
 // Companies House status (from the free API, or your shortlist's Step 4): these mean "No"
 const CH_BAD = /liquidation|administration|voluntary[- ]arrangement|insolvency|receivership|receiver|dissolved|removed|proposal[- ]to[- ]strike[- ]off|strike[- ]off/i;
-// a record closed because the company changed its legal form (a registered society that became a company, as Saltmarsh Energy's old record NF000331) says nothing about the company today: Check, never No. The register decides the licence.
+// a record closed because the company changed its legal form (a registered society that became a company, as Riverbend Logistics's old record NF000331) says nothing about the company today: Check, never No. The register decides the licence.
 const CH_UNCLEAR = /converted[- ]closed|closed[- ]on/i;   // "closed-on" (an overseas branch closed) is Check too
 // one Companies House status -> { status, note }: Yes (active), No (CH_BAD) or Check (CH_UNCLEAR)
 const chVerdict = (status, detail, number) => {
@@ -2049,12 +2075,14 @@ const notPickOf = notes => { const all = String(notes || '').split(/(?=\bNot a p
 // your own Job Link
 const seniorFillOf = (role, notes) => { if (NOT_PICK_RE.test(String(notes || '')) || /your own Job Link/i.test(String(notes || ''))) return {};
   const w = faSeniorWord(role); return w ? { fill_ok: false, not_pick: `Senior title (${w}): not a fill (senior rule)` } : {}; };
-const shortlistedRows = (rows, closedIds = new Set()) => rows
+// pick is the mark this run left on the row (nextById: id -> Next Action after this run's
+// renumbering), never a number the cell held from an earlier day; a row whose mark this run removed has pick 0
+const shortlistedRows = (rows, closedIds = new Set(), nextById = new Map()) => rows
   .filter(r => lc(cellOf(r, 'Status')) === 'shortlisted' && !closedIds.has(String(cellOf(r, 'ID'))))
   .map(r => { const ms = toMs(cellOf(r, 'Posted Date')), page = ocCompanyLink(r);
     return { id: Number(cellOf(r, 'ID')) || cellOf(r, 'ID'), company: cellOf(r, 'Company'), role: cellOf(r, 'Role'), market: cellOf(r, 'Market'),
       job_link: cellOf(r, 'Job Link'), linkedin_link: ocLinkedIn(r) || (isLinkedInJob(cellOf(r, 'LinkedIn URL')) ? cellOf(r, 'LinkedIn URL') : ''), apply_link: cellOf(r, 'Apply Link'),
-      posted: Number.isFinite(ms) ? new Date(ms).toISOString().slice(0, 10) : '', has_company_link: !!page, pick: pickRankOf(cellOf(r, 'Next Action')) || 0,
+      posted: Number.isFinite(ms) ? new Date(ms).toISOString().slice(0, 10) : '', has_company_link: !!page, pick: pickRankOf(nextById.has(String(cellOf(r, 'ID'))) ? nextById.get(String(cellOf(r, 'ID'))) : cellOf(r, 'Next Action')) || 0,
       ...notPickOf(cellOf(r, 'Notes')), ...seniorFillOf(cellOf(r, 'Role'), cellOf(r, 'Notes')) }; })
   .sort((a, b) => Number(a.id) - Number(b.id));
 // every Pipeline row for the planner (pipeline_<date>.json in files_dir; the 09:00 review task

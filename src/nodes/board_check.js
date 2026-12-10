@@ -48,7 +48,7 @@ const tracks = Object.keys(CFG.tracks);
 // a consulting company's plain consultant / analyst / associate titles count (its Sector decides)
 const sectorBy = new Map(readRows('Read Target Companies').map(r => [normName(cellOf(r, 'Company')), cellOf(r, 'Sector')]));
 // a company's own tracks (Track Fit), as research uses them, so "a new matching role" means the same in both
-// (the board check flagged Willowmere Group's Product Manager roles, which research then counted off-track for a BA company)
+// (the board check flagged Stonebridge Capital's Product Manager roles, which research then counted off-track for a BA company)
 const fitBy = new Map(readRows('Read Target Companies').map(r => [normName(cellOf(r, 'Company')), tracksForFit(cellOf(r, 'Track Fit', 'Track'))]));
 const tracksOf = cos => { const t = [...new Set((cos || []).flatMap(c => fitBy.get(normName(c)) || []))]; return t.length ? t : tracks; };
 const hot = [], lists = new Map(), failed = [];

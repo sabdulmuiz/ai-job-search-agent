@@ -131,6 +131,27 @@ for (const r of AR.filter(r => r.kind === 'li_company' && r.ok)) {
   const cyc = P.apify_cycle || '', prev = (st.company_usd || {}).cycle === cyc ? Number(st.company_usd.usd || 0) : 0;
   st.company_usd = { cycle: cyc, usd: Math.round((prev + r.n * (((SRC.apify || {}).linkedin || {}).est_usd_per_job || 0.0003)) * 10000) / 10000 };
 }
+// the career-site trial: the run read today, the run started today, and one line for career_sites_trial.json
+let careerLog = null;
+{
+  const cs = { runs: [], ...(st.career_sites || {}) }, CR = S.careerRun, CSs = S.csStart;
+  if (CR) {
+    track('Career sites (trial)', CR.ok ? CR.kept : 0, true);
+    if (CR.ok) cs.pending = null;
+    const label = SRC_LABELS.career_sites, mine = discovered.filter(d => String(d.found_by || '').split(', ').includes(label));
+    const only = mine.filter(d => d.found_by === label);
+    const targets = new Set(readRows('Read Target Companies').map(r => normName(cellOf(r, 'Company'))));
+    careerLog = { read_on: CFG.today, run_id: CR.id, started: CR.started, status: CR.status, ok: CR.ok, error: CR.error, jobs_returned: CR.n, kept_after_filters: CR.kept,
+      found_only_here: CR.only_here, new_roles_passed_on: mine.length, new_only_here: only.length, companies_not_in_targets: [...new Set(only.filter(d => !targets.has(normName(d.company))).map(d => d.company))],
+      roles: mine.map(d => ({ company: d.company, title: d.title, link: d.link, only_here: d.found_by === label })), usd: CR.usd, run_ids_scored_later: 'see Pipeline Found By' };
+  }
+  if (P.career_drop && cs.pending && cs.pending.id === P.career_drop) cs.pending = null;
+  if (CSs) {
+    if (CSs.ok) { cs.pending = { id: CSs.id, date: CSs.date }; cs.started = CSs.date; cs.runs = [...cs.runs, { id: CSs.id, date: CSs.date }].slice(-20); }
+    else holds.push(holdRow('(sources)', '', 'intake', `Career sites (trial): the run could not start (${CSs.error}).`, ''));
+  }
+  st.career_sites = cs;
+}
 state.apify = st;
 const JR = S.jsRuns || [];
 if (JR.length) track('JSearch', JR.reduce((n, r) => n + r.n, 0), true);
@@ -183,6 +204,8 @@ const summary = [
   `JSearch ${used} of ${J.month_cap} this month.`,
   ...AR.filter(r => r.kind === 'li_company' && r.ok).map(r => `Apify company search: ${r.n} roles returned, ${r.kept || 0} at the targets searched (${(P.company_search || {}).targets || 0} targets, ${(P.company_search || {}).extra || 0} of them not Google only but their careers check failed${(P.company_search || {}).left_out ? `, ${P.company_search.left_out} left out over max_names` : ''}; this cycle $${Number((st.company_usd || {}).usd || 0).toFixed(2)} of $${((SRC.apify || {}).budgets || {}).company_search || 0}).`),
   ...(P.notes || []), ...(stats.pages_blocked || []).length ? [`Blocked (not retried): ${[...new Set(stats.pages_blocked)].join(', ')}.`] : [],
+  careerLog ? `Career sites (trial): run of ${careerLog.started} read, ${careerLog.jobs_returned} jobs, ${careerLog.kept_after_filters} kept after the filters, ${careerLog.new_roles_passed_on} new roles passed on (${careerLog.new_only_here} found by no other source)${careerLog.ok ? '' : ': ' + careerLog.error}.` : '',
+  S.csStart && S.csStart.ok ? `Career sites (trial): run started (${S.csStart.id}), read next run.` : '',
   ...AR.filter(r => !r.ok).map(r => `Apify ${r.label}: ${r.error}.`), ...JR.filter(r => !r.ok).map(r => `JSearch ${r.market}: ${r.error}.`),
   ...(stats.errors || []).slice(0, 5), ...brokenNames.map(b => b + '.'),
   healthLines.length ? `Source health (last ${H.history_runs || 14} runs): ${healthLines.join('; ')}.` : ''
@@ -196,4 +219,4 @@ const runStats = {
   ...Object.fromEntries((P.skipped_focus || []).filter(n => SRC_RUN_KEY[n]).map(n => [SRC_RUN_KEY[n], 'skipped (focus)'])),
   source_health: healthFlags.join('; ')   // not a Runs column: Build Run Output adds it to the Runs note
 };
-return [{ json: { discovered, overflow, holds, li_links, stats: { ...stats, li: LIs, count, in_pipeline: inPipeline, desc: descCount, waiting_back: waitingBack, overflow: overflow.length }, run: runStats, state, apify_month: apifyMonth } }];
+return [{ json: { discovered, overflow, holds, li_links, career_log: careerLog, stats: { ...stats, li: LIs, count, in_pipeline: inPipeline, desc: descCount, waiting_back: waitingBack, overflow: overflow.length }, run: runStats, state, apify_month: apifyMonth } }];

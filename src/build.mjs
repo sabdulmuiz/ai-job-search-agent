@@ -131,6 +131,17 @@ function buildDaily() {
   add(http('Read Control', [4 * X, -140], { url: `={{ ${ctlBase} + 'tables/' + ${CFG}.workbook.control.table + '/range?$select=address,values' }}`, ...graphAuth,
     options: { timeout: 20000 } }, { executeOnce: true, alwaysOutputData: true, ...retry(5, 5000) }));
   add(codeNode('Run Guard', 'run_guard.js', [5 * X, 20]));
+  // the Mac's power before any Graph call (power_state.json, written every minute by run_awake.sh); asleep on battery
+  // = Read Runs (Graph) and Read Control are skipped; a Runs read past its wall-clock limit skips Read Control
+  add({ name: 'Read Power State', type: 'n8n-nodes-base.readWriteFile', typeVersion: 1, position: [3 * X, -140], executeOnce: true, alwaysOutputData: true, onError: 'continueRegularOutput',
+    parameters: { operation: 'read', fileSelector: `={{ (${CFG}.sponsor_check.files_dir || '/nonexistent-agent-files').replace(/\\/+$/, '') + '/' + ((${CFG}.run_guard || {}).power_file || 'power_state.json') }}`, options: {} } });
+  add(codeNode('Power State', 'power_state.js', [3 * X, -260], {}, { executeOnce: true }));
+  add(ifNode('Awake?', `!$json.power.asleep || ['button', 'pause', 'editor'].includes(${CFG}.trigger) || !!${CFG}.dry_run`, [3 * X + 110, -260]));
+  add({ ...ifNode('Runs In Time?', '!$json.slow', [4 * X - 60, -60]), executeOnce: true });
+  add(ifNode('Graph Row?', `!$('Control Done').first().json.no_graph`, [10 * X - 110, -160]));
+  add({ ...ifNode('Stop Email?', `$('Control Done').first().json.stop_email === true`, [14 * X, -160]), executeOnce: true });
+  add({ name: 'Stop Notice', type: 'n8n-nodes-base.stopAndError', typeVersion: 1, position: [15 * X, -160],
+    parameters: { errorMessage: `={{ 'Stopped cleanly: ' + $('Control Done').first().json.why }}` } });
   add(ifNode('Write Control?', '!!$json.control_write', [6 * X, 20]));
   add(http('Write Control', [7 * X, -60], { method: 'PATCH', url: `={{ ${ctlBase} + "worksheets('" + encodeURIComponent($json.control_write.sheet.replace(/'/g, "''")) + "')/range(address='" + $json.control_write.address + "')" }}`,
     ...graphAuth, sendBody: true, specifyBody: 'json', jsonBody: '={{ JSON.stringify({ values: $json.control_write.values }) }}', options: { timeout: 20000 } },
@@ -167,11 +178,12 @@ function buildDaily() {
   link('Daily Schedule', 'Mode: Live'); link('Manual Run (dry run)', 'Mode: Dry Run');
   link('Run Agent Link', 'Mode: Link'); link('Mode: Link', 'Config');
   link('Mode: Live', 'Config'); link('Mode: Dry Run', 'Config');
-  link('Config', 'n8n API: Running Runs'); link('n8n API: Running Runs', 'Read Runs (Graph)'); link('Read Runs (Graph)', 'Read Runs'); link('Read Runs', 'Read Control'); link('Read Control', 'Run Guard');
+  link('Config', 'Read Power State'); link('Read Power State', 'Power State'); link('Power State', 'Awake?'); link('Awake?', 'n8n API: Running Runs', 0); link('Awake?', 'Run Guard', 1);
+  link('n8n API: Running Runs', 'Read Runs (Graph)'); link('Read Runs (Graph)', 'Read Runs'); link('Read Runs', 'Runs In Time?'); link('Runs In Time?', 'Read Control', 0); link('Runs In Time?', 'Run Guard', 1); link('Read Control', 'Run Guard');
   link('Run Guard', 'Write Control?'); link('Write Control?', 'Write Control', 0); link('Write Control?', 'Control Done', 1); link('Write Control', 'Control Done');
   // the link is answered first, so a failed or slow "Add Paused Run" never leaves the Run link without its page
   link('Control Done', 'Started by Link?'); link('Started by Link?', 'Reply to Link', 0); link('Started by Link?', 'Paused Row?', 1); link('Reply to Link', 'Paused Row?');
-  link('Paused Row?', 'Paused Run Row', 0); link('Paused Row?', 'Go Ahead?', 1); link('Paused Run Row', 'Add Paused Run'); link('Add Paused Run', 'Go Ahead?'); link('Add Paused Run', 'Stop Log'); link('Stop Log', 'Write Stop Log'); link('Go Ahead?', 'Live Run?', 0); link('Live Run?', 'Hunter Account', 0); link('Live Run?', 'Read Target Companies', 1);
+  link('Paused Row?', 'Graph Row?', 0); link('Graph Row?', 'Paused Run Row', 0); link('Graph Row?', 'Stop Log', 1); link('Paused Row?', 'Go Ahead?', 1); link('Paused Run Row', 'Add Paused Run'); link('Add Paused Run', 'Go Ahead?'); link('Add Paused Run', 'Stop Log'); link('Stop Log', 'Write Stop Log'); link('Write Stop Log', 'Stop Email?'); link('Stop Email?', 'Stop Notice', 0); link('Go Ahead?', 'Live Run?', 0); link('Live Run?', 'Hunter Account', 0); link('Live Run?', 'Read Target Companies', 1);
   link('Hunter Account', 'Serper Account'); link('Serper Account', 'Read Target Companies'); link('Read Target Companies', 'Read Pipeline'); link('Read Pipeline', 'Read Outreach');
   link('Read Outreach', 'Read Holds'); link('Read Holds', 'Read Suppression');
   // daily board check: every company's public job board, read through its free API, before discovery and Intake
@@ -188,6 +200,10 @@ function buildDaily() {
   add({ name: 'Read Browser Jobs', type: 'n8n-nodes-base.readWriteFile', typeVersion: 1, position: [6 * X, 520], executeOnce: true, alwaysOutputData: true, onError: 'continueRegularOutput',
     parameters: { operation: 'read', fileSelector: `={{ (${CFG}.sponsor_check.files_dir || '/nonexistent-agent-files').replace(/\\/+$/, '') + '/browser_jobs.json' }}`, options: {} } });
   add(codeNode('Browser Jobs', 'browser_jobs.js', [6 * X, 400], {}, { executeOnce: true }));
+  // Runs rows a stopped run kept locally (pending_runs.jsonl), added by Build Run Output
+  add({ name: 'Read Pending Runs', type: 'n8n-nodes-base.readWriteFile', typeVersion: 1, position: [5 * X, 520], executeOnce: true, alwaysOutputData: true, onError: 'continueRegularOutput',
+    parameters: { operation: 'read', fileSelector: `={{ (${CFG}.sponsor_check.files_dir || '/nonexistent-agent-files').replace(/\\/+$/, '') + '/pending_runs.jsonl' }}`, options: {} } });
+  add(codeNode('Pending Runs', 'pending_runs.js', [5 * X, 400], {}, { executeOnce: true }));
   add({ name: 'Save Board Seen', type: 'n8n-nodes-base.readWriteFile', typeVersion: 1, position: [11 * X, 760], onError: 'continueRegularOutput',
     parameters: { operation: 'write', fileName: '={{ $json.path }}', dataPropertyName: 'data', options: {} } });
   // discovery (daily keyword search across job boards, through Google)
@@ -215,7 +231,7 @@ function buildDaily() {
   link('Read Suppression', 'Read Pick Texts (start)'); link('Read Pick Texts (start)', 'Pick Texts Known'); link('Pick Texts Known', 'Pick Rescore Rows');
   link('Pick Rescore Rows', 'Loop Rescore'); link('Loop Rescore', 'Rescore Done', 0); link('Loop Rescore', 'Rescore This?', 1);
   link('Rescore This?', 'Build Rescore Prompt', 0); link('Rescore This?', 'Loop Rescore', 1); link('Rescore Gates', 'Loop Rescore');
-  link('Rescore Done', 'Read Browser Jobs'); link('Read Browser Jobs', 'Browser Jobs'); link('Browser Jobs', 'Read Board Seen'); link('Read Board Seen', 'Build Board Checks'); link('Build Board Checks', 'Fetch Boards'); link('Fetch Boards', 'Board Check');
+  link('Rescore Done', 'Read Pending Runs'); link('Read Pending Runs', 'Pending Runs'); link('Pending Runs', 'Read Browser Jobs'); link('Read Browser Jobs', 'Browser Jobs'); link('Browser Jobs', 'Read Board Seen'); link('Read Board Seen', 'Build Board Checks'); link('Build Board Checks', 'Fetch Boards'); link('Fetch Boards', 'Board Check');
   link('Board Check', 'Board Seen File'); link('Board Seen File', 'Save Board Seen');
   // more job sources, after the board check and before discovery. Apify's usage (free calls) and the
   // counters (sources_state.json) decide what runs; alert emails (Outlook, every folder), Apify LinkedIn and Indeed, JSearch,
@@ -238,6 +254,15 @@ function buildDaily() {
   add(ifNode('Any Apify Run?', '!!$json.url', [14 * X, SX]));
   add(http('Run Apify', [15 * X, SX - 80], { method: 'POST', url: '={{ $json.url }}', ...apifyAuth, sendBody: true, specifyBody: 'json', jsonBody: '={{ JSON.stringify($json.input) }}',
     options: { timeout: 320000, batching: { batch: { batchSize: 2, batchInterval: 1000 } }, ...full } }));
+  // the career-site trial: read the run an earlier day started (once Apify says it finished), then start today's
+  // without waiting (a full search takes about 25 minutes). Plan Sources decides both; the names carry "Apify" for the credential.
+  const PS = "$('Plan Sources').first().json.plan";
+  add(({ ...ifNode('Read Career Sites?', `!!(${PS} || {}).career_read`, [15 * X + 120, SX + 160]), executeOnce: true }));
+  add(http('Read Career Sites (Apify)', [15 * X + 240, SX + 240], { url: `={{ ${PS}.career_read.url }}`, ...apifyAuth, options: { timeout: 60000, ...full } },
+    { executeOnce: true, alwaysOutputData: true }));
+  add(({ ...ifNode('Start Career Sites?', `!!(${PS} || {}).career_start`, [15 * X + 360, SX + 160]), executeOnce: true }));
+  add(http('Start Career Sites (Apify)', [15 * X + 480, SX + 240], { method: 'POST', url: `={{ ${PS}.career_start.url }}`, ...apifyAuth, sendBody: true, specifyBody: 'json',
+    jsonBody: `={{ JSON.stringify(${PS}.career_start.input) }}`, options: { timeout: 30000, ...full } }, { executeOnce: true, alwaysOutputData: true }));
   add(codeNode('JSearch Requests', 'sources_requests.js', [16 * X, SX], { __KIND__: 'jsearch' }));
   add(ifNode('Any JSearch?', '!!$json.url', [17 * X, SX]));
   add(http('JSearch', [18 * X, SX - 80], { url: '={{ $json.url }}', ...headerAuth, sendHeaders: true,
@@ -254,10 +279,12 @@ function buildDaily() {
   add(codeNode('Role Details Done', 'role_details_done.js', [27 * X + 330, 40]));
   add(codeNode('Sources State File', 'sources_state_file.js', [28 * X, -120]));
   add({ name: 'Save Sources State', type: 'n8n-nodes-base.readWriteFile', typeVersion: 1, position: [29 * X, -120], onError: 'continueRegularOutput',
-    parameters: { operation: 'write', fileName: '={{ $json.path }}', dataPropertyName: 'data', options: {} } });
+    parameters: { operation: 'write', fileName: '={{ $json.path }}', dataPropertyName: 'data', options: { append: '={{ !!$json.append }}' } } });   // the trial log appends
   link('Board Check', 'Apify Usage'); link('Apify Usage', 'Apify Run List'); link('Apify Run List', 'Read Sources State'); link('Read Sources State', 'Plan Sources');
   link('Plan Sources', 'Any Alert Mail?'); link('Any Alert Mail?', 'Read Alert Mail', 0); link('Any Alert Mail?', 'Apify Requests', 1); link('Read Alert Mail', 'Apify Requests');
-  link('Apify Requests', 'Any Apify Run?'); link('Any Apify Run?', 'Run Apify', 0); link('Any Apify Run?', 'JSearch Requests', 1); link('Run Apify', 'JSearch Requests');
+  link('Apify Requests', 'Any Apify Run?'); link('Any Apify Run?', 'Run Apify', 0); link('Any Apify Run?', 'Read Career Sites?', 1); link('Run Apify', 'Read Career Sites?');
+  link('Read Career Sites?', 'Read Career Sites (Apify)', 0); link('Read Career Sites?', 'Start Career Sites?', 1); link('Read Career Sites (Apify)', 'Start Career Sites?');
+  link('Start Career Sites?', 'Start Career Sites (Apify)', 0); link('Start Career Sites?', 'JSearch Requests', 1); link('Start Career Sites (Apify)', 'JSearch Requests');
   link('JSearch Requests', 'Any JSearch?'); link('Any JSearch?', 'JSearch', 0); link('Any JSearch?', 'Source Postings', 1); link('JSearch', 'Source Postings');
   link('Source Postings', 'LinkedIn Pages'); link('LinkedIn Pages', 'Sources Done');
   link('Sources Done', 'Build Discovery Searches'); link('Build Discovery Searches', 'Discovery On?');

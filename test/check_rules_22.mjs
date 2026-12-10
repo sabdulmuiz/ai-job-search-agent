@@ -162,7 +162,7 @@ const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAIL ') + msg); if (!
   ok(st.length === 3 && st[1] === 'CRM data quality' && gp.length === 2 && gp[1].length === 80, 'at most 3 each, a few words each (cut at 80 characters), empty ones dropped');
   ok(H.sgNote(st, ['Looker']) === 'Strengths: SQL reporting; CRM data quality; B2B sales. Gaps: Looker.' && H.sgNote([], []) === '', 'one short Notes line, or none');
   const P = read('build_scoring_prompt.js'), SG = read('score_gates.js'), B = read('build_run_output.js'), PF = read('picks_file.js');
-  ok(/"strengths": \[\], "gaps": \[\]/.test(P) && /strengths: up to 3 of the posting's main requirements/.test(P) && /'strengths', 'gaps'\]/.test(SG) && /^score-v4[78]$/.test(C.prompt_versions.score),
+  ok(/"strengths": \[\], "gaps": \[\]/.test(P) && /strengths: up to 3 of the posting's main requirements/.test(P) && /'strengths', 'gaps'\]/.test(SG) && /^score-v4[789]$/.test(C.prompt_versions.score),
     'the scoring reply carries strengths and gaps (asked in the same call, no extra tokens beyond the words); moved out of criteria like the other fields; score-v47');
   ok(/strengths_gaps\[id\] = \{/.test(B) && /r\.sg_note\]/.test(B) && /strengths_gaps_\$\{CFG\.today\}_/.test(PF), 'kept by Pipeline ID in strengths_gaps_<date>_<run>.json, and the Notes line reaches Pipeline');
   { const hp = read('_helpers.js'), fa = hp.slice(hp.indexOf('const fitAdjust'), hp.indexOf('const fitAdjust') + 6000); ok(fa.length > 100 && !/strengths|sg_note|sgList|m\.gaps/.test(fa) && !/strengths|sgList/.test(SG.split('const base = ')[0].split('\n').filter(l => !/^const LIFT/.test(l)).join('\n')), 'never used for the fit, the tier or a gate'); }

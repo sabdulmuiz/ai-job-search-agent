@@ -53,7 +53,7 @@ r = await guard({ trigger: 'catchup', runs: [liveToday] });
 ok(!r.stopped_row, 'a run already done today is not a "stopped" row');
 r = await guard({ trigger: 'catchup', api: false });
 ok(r.guard === 'noapi' && r.stopped_row === true, 'catch-up with no n8n API: stopped_row set');
-{ const rr = new Function('$input', fs.readFileSync(new URL('../src/nodes/read_runs.js', import.meta.url), 'utf8').replace('//@helpers', 'const clean = s => String(s || \'\').trim();'));
+{ const rr = new Function('$input', fs.readFileSync(new URL('../src/nodes/read_runs.js', import.meta.url), 'utf8').replace('//@helpers', 'const clean = s => String(s || \'\').trim(); const CFG = { trigger: \'schedule\', started_ms: Date.now() };'));
   const a = rr(items([{ values: [['run_id', 'date', 'mode'], ['x-live', 46331.3, 'live']] }])), b = rr(items([{ error: { message: 'timeout' } }]));
   ok(a.length === 1 && a[0].json.mode === 'live' && a[0].json.date === 46331.3 && b[0].json.read_failed === true, 'Read Runs: Graph values become rows; no reply = read_failed'); }
 r = await guard({ trigger: 'catchup', runs: [{ ...liveToday, run_id: '20261105T0700-link' }] });

@@ -41,7 +41,7 @@ const judge = r => {
     else if (cw) w = `not shown working there now (${cw})`;
     else if (!['Remote', 'Other'].includes(r.market) && !((CFG.markets[r.market] || {}).aliases || []).some(a => hasWord(x.text, a)) && !recruiterCovers(x.head, r.market)) w = `not shown in ${r.market}`;
     else if (contactRetail(x.head)) w = `a "${contactRetail(x.head)}" title is not a hiring contact`;
-    else if (contactNoTitle(x.role)) w = 'no job title shown (a LinkedIn tagline only)';   // 19 Nov 2026 (Silverbirch Cloud)
+    else if (contactNoTitle(x.role)) w = 'no job title shown (a LinkedIn tagline only)';   // 19 Nov 2026 (Pinecrest Finance)
     else if (RECRUITER.test(x.role || x.head)) w = !recruiterOk ? 'a recruiter' : contactRegionWhy(x.head, r.market, p.job_region, `${r.role} ${p.location || ''}`) || '';
     else w = contactTeamWhy(x.head, r.role, r.track) || contactRegionWhy(x.head, r.market, p.job_region, `${r.role} ${p.location || ''}`) || '';
     return { ...x, w, fn: fnWords.some(k => hasWord(x.role || x.head, k)) ? 1 : 0, rec: RECRUITER.test(x.role || x.head) ? 1 : 0 };

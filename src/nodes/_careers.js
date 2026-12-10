@@ -514,6 +514,160 @@ const CAREERS_READERS = {
     },
     async detail(s, get, p) { await csPageDetail(get, p); }
   },
+  // six more systems, each from the public job list its own careers page uses (no login, no key)
+  // UKG Pro / UltiPro (board = "host/TENANT/board GUID"): the job board's own search (newest first), a job page's opportunity data
+  ukg: {
+    base(s) { const [host, tenant, guid] = String(s.board).split('/'); return { host, tenant, guid, board: `https://${host}/${tenant}/JobBoard/${guid}` }; },
+    async list(s, get) {
+      const { board } = this.base(s), N = Math.min(CSX.page_size || 20, 50), out = [];
+      for (let pg = 0; pg < (CSX.max_pages || 5); pg++) {
+        const r = await get(`${board}/JobBoardView/LoadSearchResults`, { method: 'POST', body: { opportunitySearch: { Top: N, Skip: pg * N, QueryString: s.only || '',
+          OrderBy: [{ Value: 'postedDateDesc', PropertyName: 'PostedDate', Ascending: false }], Filters: [] },
+          matchCriteria: { PreferredJobs: [], Educations: [], LicenseAndCertifications: [], Skills: [], hasNoLicenses: false, SkippedSkills: [] } } }) || {};
+        if (!Array.isArray(r.opportunities)) throw new Error(`${s.board}: no job list`);
+        for (const j of r.opportunities) {
+          const locs = (j.Locations || []).map(l => { const a = l.Address || {}; return clean([a.City, (a.State || {}).Code, (a.Country || {}).Name].filter(Boolean).join(', ') || l.LocalizedName); }).filter(Boolean);
+          const ms = csMs(j.PostedDate), remote = (j.Locations || []).some(l => /remote/i.test(l.LocalizedName || ''));
+          out.push({ id: String(j.Id), title: clean(j.Title), url: `${board}/OpportunityDetail?opportunityId=${j.Id}`, location: clean([...new Set(locs)].join('; ')), remote,
+            posted_ms: ms, date_source: ms != null ? 'ukg.PostedDate' : 'none', date_trusted: ms != null, description: csAttr(j.BriefDescription || '').slice(0, 6000) });
+        }
+        if (r.opportunities.length < N || r.opportunities.every(j => !csFresh(csMs(j.PostedDate)))) break;
+      }
+      return out;
+    },
+    async detail(s, get, p) {
+      const html = String(await get(p.url, { text: true }));
+      const m = html.match(/CandidateOpportunityDetail\((\{[\s\S]*?\})\);\s*\n/);
+      let d = null; try { d = m ? JSON.parse(m[1]) : null; } catch (e) { d = null; }
+      if (!d) return csPageDetail(get, p);
+      if (d.Description) { p.description = stripHtml(d.Description).slice(0, 6000); p.raw = d.Description; }
+      if (d.FullTime === false) p.employment_type = 'Part-time';
+      const ms = csMs(d.PostedDate); if (ms != null) Object.assign(p, { posted_ms: ms, date_source: 'ukg.PostedDate', date_trusted: true });
+    }
+  },
+  // ADP Workforce Now (board = the career center's cid, or "host|cid"): the career center's public requisition list and one requisition
+  adp: {
+    base(s) { const [a, b] = String(s.board).split('|'); const host = b ? a : 'workforcenow.adp.com', cid = b || a;
+      return { host, cid, api: `https://${host}/mascsr/default/careercenter/public/events/staffing/v1/job-requisitions`, q: `cid=${cid}&ccId=19000101_000001&lang=en_US&locale=en_US` }; },
+    item(j, host, cid) {
+      const pd = ((j.customFieldGroup || {}).dateFields || []).find(f => ((f.nameCode || {}).codeValue) === 'PostingDate');
+      const ms = csMs((pd || {}).dateValue) ?? csMs(j.postDate);
+      const locs = (j.requisitionLocations || []).map(l => clean(((l.nameCode || {}).shortName) || [((l.address || {}).cityName), (((l.address || {}).countrySubdivisionLevel1) || {}).codeValue, (l.address || {}).countryCode].filter(Boolean).join(', ')));
+      const loc = clean(locs.join('; '));
+      return { id: String(j.itemID), title: clean(j.requisitionTitle), url: `https://${host}/mascsr/default/mdf/recruitment/recruitment.html?cid=${cid}&ccId=19000101_000001&jobId=${encodeURIComponent(j.itemID)}&lang=en_US`,
+        location: loc, remote: /remote/i.test(loc), posted_ms: ms, date_source: ms != null ? (pd ? 'adp.PostingDate' : 'adp.postDate') : 'none', date_trusted: ms != null,
+        employment_type: clean(((j.workLevelCode || {}).shortName) || '') };
+    },
+    async list(s, get) {
+      const { host, cid, api, q } = this.base(s), N = Math.min(CSX.page_size || 20, 50), out = [];
+      for (let pg = 0; pg < (CSX.max_pages || 5); pg++) {
+        const r = await get(`${api}?${q}&$top=${N}&$skip=${pg * N + 1}`) || {};
+        if (!Array.isArray(r.jobRequisitions)) throw new Error(`${s.board}: no job list`);
+        out.push(...r.jobRequisitions.map(j => this.item(j, host, cid)));
+        if (r.jobRequisitions.length < N || out.length >= Number(((r.meta || {}).totalNumber) || 0)) break;
+      }
+      return out;
+    },
+    async detail(s, get, p) {
+      const { api, q, host, cid } = this.base(s);
+      const d = await get(`${api}/${encodeURIComponent(p.id)}?${q}`) || {};
+      const it = this.item(d, host, cid);
+      if (it.posted_ms != null) Object.assign(p, { posted_ms: it.posted_ms, date_source: it.date_source, date_trusted: true });
+      if (it.location) p.location = it.location;
+      if (d.requisitionDescription) { p.description = stripHtml(d.requisitionDescription).slice(0, 6000); p.raw = d.requisitionDescription; }
+    }
+  },
+  // Dayforce (board = "client namespace/job board code"): its job list is built in the visitor's browser and its search answers a
+  // direct request with 403, so the list comes from the 07:31 browser reader (browser_sites.json carries Dayforce sites); each job
+  // page carries its own data (first-posted time, places, text), read here
+  dayforce: {
+    async list(s) {
+      const B = csBrowser(), board = `jobs.dayforcehcm.com/en-US/${s.board}`;
+      if (!B.ok) throw new Error(`browser file: ${B.why || 'not read'}`);
+      const x = (B.sites || []).find(y => lc(y.board) === lc(board));
+      if (!x) throw new Error(`${s.board}: not in today's browser run (it is added to browser_sites.json for the next one)`);
+      if (x.status === 'blocked') throw new Error(`${CS_BLOCKED}${s.board}: ${x.note}`);
+      if (x.status !== 'ok') throw new Error(`${s.board}: ${x.status} (${x.note})`);
+      return (x.postings || []).map(p => ({ id: ((String(p.url).match(/\/jobs\/(\d+)/) || [])[1]) || String(p.id || p.url), title: clean(String(p.title || '').replace(/\s*Req#\s*\d+\s*$/i, '')), url: p.url,
+        location: clean(p.location), remote: !!p.remote, posted_ms: typeof p.posted_ms === 'number' ? p.posted_ms : null, date_source: p.posted_ms ? p.date_source || 'browser' : 'none',
+        date_trusted: !!p.posted_ms, description: String(p.description || '').slice(0, 6000), raw: '' }));
+    },
+    async detail(s, get, p) {
+      const html = String(await get(p.url, { text: true }));
+      let nd = null; try { nd = JSON.parse((html.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/) || [])[1] || 'null'); } catch (e) { nd = null; }
+      const q = ((((nd || {}).props || {}).pageProps || {}).dehydratedState || {}).queries || [];
+      const d = ((q.find(x => (x.queryKey || [])[0] === 'jobs' && x.state && x.state.data && x.state.data.jobPostingId) || {}).state || {}).data;
+      if (!d) return csPageDetail(get, p);
+      if (d.jobTitle) p.title = clean(d.jobTitle);
+      const ms = csMs(d.postingStartTimestampUTC);
+      if (ms != null) Object.assign(p, { posted_ms: ms, date_source: 'dayforce.postingStartTimestampUTC', date_trusted: true });
+      const locs = (d.postingLocations || []).map(l => clean([l.formattedAddress, l.isoCountryCode && !String(l.formattedAddress || '').includes(l.isoCountryCode) ? l.isoCountryCode : ''].filter(Boolean).join(', ')));
+      if (locs.length) p.location = clean(locs.join('; '));
+      p.remote = p.remote || d.hasVirtualLocation === true;
+      const raw = ((d.jobPostingContent || {}).jobDescription) || '';
+      if (raw) { p.description = stripHtml(raw).slice(0, 6000); p.raw = raw; }
+      if (d.postingExpiryTimestampUTC && !p.valid_through) p.valid_through = String(d.postingExpiryTimestampUTC);
+    }
+  },
+  // Paylocity (board = the company's recruiting GUID): the job list sits in the careers page's own data (window.pageData);
+  // a job page has schema.org JobPosting data
+  paylocity: {
+    async list(s, get) {
+      const html = String(await get(`https://recruiting.paylocity.com/recruiting/jobs/All/${s.board}`, { text: true }));
+      let pd = null; try { pd = JSON.parse((html.match(/window\.pageData\s*=\s*(\{[\s\S]*?\});\s*\n/) || [])[1] || 'null'); } catch (e) { pd = null; }
+      if (!pd || !Array.isArray(pd.Jobs)) throw new Error(`recruiting.paylocity.com/${s.board}: no job list in the page`);
+      return pd.Jobs.filter(j => !j.IsInternal).map(j => { const L = j.JobLocation || {}, ms = csMs(j.PublishedDate), remote = j.IsRemote === true;
+        const loc = clean([[L.City, L.State, L.Country].filter(Boolean).join(', ') || (j.ShouldDisplayLocation !== false ? j.LocationName : ''), remote ? 'Remote' : ''].filter(Boolean).join('; '));
+        return { id: String(j.JobId), title: clean(j.JobTitle), url: `https://recruiting.paylocity.com/Recruiting/Jobs/Details/${j.JobId}`, location: loc, remote,
+          posted_ms: ms, date_source: ms != null ? 'paylocity.PublishedDate' : 'none', date_trusted: ms != null }; });
+    },
+    async detail(s, get, p) { const was = p.posted_ms; await csPageDetail(get, p); if (was != null && (p.posted_ms == null || p.posted_ms > was)) Object.assign(p, { posted_ms: was, date_source: 'paylocity.PublishedDate' }); }
+  },
+  // Rippling (board = slug of ats.rippling.com/<slug>/jobs): the board's public JSON list (one row per place: merged); the job page's own data
+  rippling: {
+    async list(s, get) {
+      const N = 50, by = new Map();
+      for (let pg = 0; pg < (CSX.max_pages || 5); pg++) {
+        const r = await get(`https://ats.rippling.com/api/v2/board/${s.board}/jobs?page=${pg}&pageSize=${N}`) || {};
+        if (!Array.isArray(r.items)) throw new Error(`ats.rippling.com/${s.board}: no job list`);
+        for (const j of r.items) {
+          const locs = (j.locations || []).map(l => clean([l.name, l.country && !String(l.name || '').includes(l.country) ? l.country : ''].filter(Boolean).join(', ')));
+          const remote = (j.locations || []).some(l => /remote/i.test(`${l.workplaceType || ''} ${l.name || ''}`));
+          const p = by.get(j.id) || { id: String(j.id), title: clean(j.name), url: j.url || `https://ats.rippling.com/${s.board}/jobs/${j.id}`, location: '', remote: false, posted_ms: null, date_source: 'none', date_trusted: false };
+          p.location = clean([...new Set([...p.location.split('; ').filter(Boolean), ...locs, remote ? 'Remote' : ''].filter(Boolean))].join('; ')); p.remote = p.remote || remote;
+          by.set(j.id, p);
+        }
+        if (pg + 1 >= Number(r.totalPages || 1)) break;
+      }
+      return [...by.values()];
+    },
+    async detail(s, get, p) {
+      const html = String(await get(p.url, { text: true }));
+      let nd = null; try { nd = JSON.parse((html.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/) || [])[1] || 'null'); } catch (e) { nd = null; }
+      const jp = (((((nd || {}).props || {}).pageProps || {}).apiData) || {}).jobPost;
+      if (!jp) return csPageDetail(get, p);
+      const ms = csMs(jp.createdOn);
+      if (ms != null) Object.assign(p, { posted_ms: ms, date_source: 'rippling.createdOn', date_trusted: true });
+      const raw = [((jp.description || {}).role) || '', ((jp.description || {}).company) || ''].join('');
+      if (raw) { p.description = stripHtml(raw).slice(0, 6000); p.raw = raw; }
+      if (Array.isArray(jp.workLocations) && jp.workLocations.length && !p.location) p.location = clean(jp.workLocations.join('; '));
+      const et = clean(((jp.employmentType || {}).id) || ''); if (et) p.employment_type = et;
+    }
+  },
+  // Gem (board = slug of jobs.gem.com/<slug>): the public job board API lists every post with its first-published time and full text
+  gem: {
+    async list(s, get) {
+      const r = await get(`https://api.gem.com/job_board/v0/${s.board}/job_posts/`);
+      if (!Array.isArray(r)) throw new Error(`jobs.gem.com/${s.board}: no job list`);
+      return r.map(j => { const ms = csMs(j.first_published_at) ?? csMs(j.created_at), remote = /remote/i.test(j.location_type || '');
+        const loc = clean([((j.location || {}).name) || (j.offices || []).map(o => ((o.location || {}).name) || o.name).filter(Boolean).join('; '), remote ? 'Remote' : ''].filter(Boolean).join('; '));
+        return { id: String(j.id), title: clean(j.title), url: j.absolute_url || `https://jobs.gem.com/${s.board}/${j.id}`, location: loc, remote,
+          posted_ms: ms, date_source: ms != null ? (j.first_published_at ? 'gem.first_published_at' : 'gem.created_at') : 'none', date_trusted: ms != null,
+          description: stripHtml(j.content || j.content_plain || '').slice(0, 6000), raw: String(j.content || ''), has_detail: !!(j.content || j.content_plain),
+          employment_type: clean(String(j.employment_type || '').replace(/_/g, '-')) }; });
+    },
+    async detail() {}   // the list has the full text
+  },
   // a site read in a headless browser before the run (tools/browser_reader.mjs -> browser_jobs.json, passed on by
   // the Browser Jobs node). The board is the job list's address without https://. A blocked site stays blocked here too.
   browser: {
@@ -611,6 +765,12 @@ const careersHome = site => {
   if (site.platform === 'taleo') return `https://${h}/careersection/${x || ''}/jobsearch.ftl?lang=en`;
   if (site.platform === 'talentera') return `https://${b}/en/job-search-results/`;
   if (site.platform === 'browser') return `https://${b}`;
+  if (site.platform === 'ukg') { const [hh, t, g] = b.split('/'); return `https://${hh}/${t}/JobBoard/${g}`; }   // 10 Dec 2026
+  if (site.platform === 'adp') { const [a, c] = b.split('|'); return `https://${c ? a : 'workforcenow.adp.com'}/mascsr/default/mdf/recruitment/recruitment.html?cid=${c || a}&ccId=19000101_000001&lang=en_US`; }
+  if (site.platform === 'dayforce') return `https://jobs.dayforcehcm.com/en-US/${b}`;
+  if (site.platform === 'paylocity') return `https://recruiting.paylocity.com/recruiting/jobs/All/${b}`;
+  if (site.platform === 'rippling') return `https://ats.rippling.com/${b}/jobs`;
+  if (site.platform === 'gem') return `https://jobs.gem.com/${b}`;
   if (site.platform === 'recruitee') return /\./.test(b) ? `https://${b}` : `https://${b}.recruitee.com`;
   return `https://${h.split('/')[0]}/`;
 };
@@ -618,6 +778,7 @@ const careersHome = site => {
 const careersSiteOf = (platform, board, page) => {
   platform = lc(clean(platform)).replace(/^sap /, '').replace(/ recruiting cloud$| hcm$/, ''); board = clean(board); page = clean(page);   // "SAP SuccessFactors", "Oracle Recruiting Cloud"
   if (/^google only/.test(platform)) return { platform: 'google only', board: '', page };
+  platform = ({ ultipro: 'ukg', 'ukg': 'ukg', 'ukg pro (ultipro)': 'ukg', 'adp': 'adp', 'adp workforce now': 'adp', 'dayforce hcm': 'dayforce', 'ceridian dayforce': 'dayforce' })[platform] || platform;   // 10 Dec 2026
   const key = Object.keys(CAREERS_READERS).find(k => lc(k) === platform || lc(platformLabel(k)) === platform);
   const only = (board.match(/^(.+?)\s+for\s+(.+)$/i) || []);   // "mmc.wd1/MMC for Oliver Wyman": a group site, this company's postings only
   if (key && board) return { platform: key, board: only[1] || board, page, ...(only[2] ? { only: clean(only[2]) } : {}) };

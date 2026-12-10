@@ -1,0 +1,12 @@
+[
+ {
+  "method": "GET",
+  "url": "https://recruiting.paylocity.com/recruiting/jobs/All/7c8d9e0f-bbbb-4ccc-8ddd-abcdef012345",
+  "response": "<html><head><title>Thornbury Supply Careers - Job Opportunities</title></head><body><script>\n    window.pageData = {\"CookieBannerScriptSource\": \"x\", \"Departments\": [\"All Departments\"], \"IsLeadJoinEnabled\": true, \"Jobs\": [{\"JobId\": 4710001, \"JobTitle\": \"Sales Operations Analyst\", \"LocationName\": \"MANCHESTER\", \"ShouldDisplayLocation\": true, \"PublishedDate\": \"2026-11-12T09:32:33-06:00\", \"Description\": \"\", \"IsInternal\": false, \"HiringDepartment\": null, \"JobLocation\": {\"LocationId\": 1, \"Name\": \"MANCHESTER\", \"City\": \"Manchester\", \"State\": null, \"Country\": \"United Kingdom\"}, \"IsRemote\": false}, {\"JobId\": 4710002, \"JobTitle\": \"Delivery Driver\", \"LocationName\": \"ANCHORAGE2\", \"ShouldDisplayLocation\": true, \"PublishedDate\": \"2026-11-10T09:32:33-06:00\", \"Description\": \"\", \"IsInternal\": false, \"JobLocation\": {\"City\": \"Anchorage\", \"State\": \"AK\", \"Country\": \"USA\"}, \"IsRemote\": false}, {\"JobId\": 4710003, \"JobTitle\": \"Internal Transfer Analyst\", \"LocationName\": \"HQ\", \"PublishedDate\": \"2026-11-10T09:32:33-06:00\", \"IsInternal\": true, \"JobLocation\": {}, \"IsRemote\": false}], \"ModuleTitle\": \"Thornbury Supply Careers\"};\n</script></body></html>"
+ },
+ {
+  "method": "GET",
+  "url": "https://recruiting.paylocity.com/Recruiting/Jobs/Details/4710001",
+  "response": "<html><head><script type=\"application/ld+json\">{\"@context\": \"https://schema.org\", \"@type\": \"JobPosting\", \"title\": \"Sales Operations Analyst\", \"datePosted\": \"2026-11-12T19:52:00-06:00\", \"hiringOrganization\": {\"@type\": \"Organization\", \"name\": \"Thornbury Supply Ltd\"}, \"description\": \"<p>Lead revenue reporting, pipeline analysis and CRM data quality for the commercial team. Requirements: 2+ years in revenue operations or business analysis, SQL, Salesforce or HubSpot, and clear written English. You will work with finance and marketing on forecasts, dashboards and planning across the region.</p>\", \"jobLocation\": {\"@type\": \"Place\", \"address\": {\"@type\": \"PostalAddress\", \"addressLocality\": \"Manchester\", \"addressCountry\": \"GB\"}}, \"baseSalary\": {\"@type\": \"MonetaryAmount\", \"currency\": \"GBP\", \"value\": {\"@type\": \"QuantitativeValue\", \"minValue\": 38000, \"maxValue\": 42000, \"unitText\": \"YEAR\"}}}</script></head><body></body></html>"
+ }
+]

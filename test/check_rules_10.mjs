@@ -27,7 +27,7 @@ ok(!H.hasKw('Salary SR 12,000', 'senior'), '"SR 12,000" (riyals) is not read as 
 ok(H.coName('Larkmoor Solutions- An ISO-certified company') === 'Larkmoor Solutions', '"Larkmoor Solutions- An ISO-certified company" -> "Larkmoor Solutions"');
 ok(H.coName('Brightline Data - Your trusted analytics partner') === 'Brightline Data', 'a "your ..." tagline is cut');
 ok(H.coName('PwC - Middle East') === 'PwC - Middle East' && H.coName('Rolls-Royce') === 'Rolls-Royce' && H.coName('Mercedes-Benz Group') === 'Mercedes-Benz Group', 'names with a dash that belongs to them are kept');
-ok(H.coName('Ashgrove Mobility | Second Name') === 'Ashgrove Mobility', 'the bar cut still works');
+ok(H.coName('Silverbirch Cloud | Second Name') === 'Silverbirch Cloud', 'the bar cut still works');
 ok(/^LarkmoorSolutions_BusinessAnalyst$/.test(H.packDirName('Larkmoor Solutions- An ISO-certified company', 'Business Analyst')), 'pack folder uses the cut name');
 // 3: low pay
 const lp = H.lowPayWhy('Senior Lead Generation & Sales Operations Manager', '$500 per month', 'Pakistan');

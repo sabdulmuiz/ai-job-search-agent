@@ -20,7 +20,7 @@ Private values (your profile, target lists, the run-link token, your e-mail addr
 | `manual_runs_live` | `false` |  |
 | `run_link` | `{ token_sha256: '' }` |  |
 | `run_guard` | `{ runs_timeout_s: 60` |  |
-| `light_after_hours` | `6 }` | a scheduled or catch-up run starting less than this many hours after a full live run finished is a light run (no alerts, Apify, JSearch, LinkedIn search, discovery, company research or alumni searches; inbox, open check and picks still run). 0 = off // the Runs table read gives up after this many seconds (3 tries); the run then stops cleanly |
+| `power_file` | `'power_state.json', power_fresh_min: 10 }` | a scheduled or catch-up run starting less than this many hours after a full live run finished is a light run (no alerts, Apify, JSearch, LinkedIn search, discovery, company research or alumni searches; inbox, open check and picks still run). 0 = off // the Runs table read gives up after this many seconds (3 tries); the run then stops cleanly |
 
 ### Models
 
@@ -37,7 +37,8 @@ Private values (your profile, target lists, the run-link token, your e-mail addr
 | `llm.temperature_score` | `0` | scoring: no randomness, so the same posting gets the same points |
 | `llm.seed_score` | `7` | fixed seed for scoring, sent to slots with seed: true (Groq honours it on a best-effort basis) |
 | `llm.score_desc_chars` | `6000` | characters of each description sent for scoring (responsibilities and requirements: usefulText) |
-| `prompt_versions` | `{ score: 'score-v48', outreach: 'outreach-v24' }` | bump when you edit a prompt or the scoring rules |
+| `prompt_versions` | `{ score: 'score-v49', outreach: 'outreach-v24' }` | bump when you edit a prompt or the scoring rules |
+| `calibration` | `{ learned_examples: [], version: '', max_examples: 8 }` |  |
 
 ### Caps (bounded daily batches, best candidates first)
 
@@ -194,7 +195,7 @@ Private values (your profile, target lists, the run-link token, your e-mail addr
 
 | Setting | Value | What it does |
 |---|---|---|
-| `backlog_run` | `{ until: '2026-12-09', overdue_below: 20 }` |  |
+| `backlog_run` | `{ until: '2026-12-16', overdue_below: 20 }` | one more week |
 | `backlog_warn_days` | `5` | the summary warns when backlog_never stays above 0 this many runs in a row |
 
 ### Open check: before picks, each run re-reads the postings of open Pipeline rows: APPLY TODAY rows
@@ -246,6 +247,7 @@ Private values (your profile, target lists, the run-link token, your e-mail addr
 | `summary_email.to` | `''` | your own address (private; never in the repo) |
 | `summary_email.max_new_rows` | `15` | new Pipeline rows listed in full |
 | `outreach_sync` | `{ enabled: true }` |  |
+| `readme` | `{ markets: ['UK'] }` |  |
 | `draft_tiers` | `['A']` | tiers that get an outreach draft (playbook: Tier A = CV + message; add 'B' to draft for both) |
 
 ### Markets: priority order, location words, Serper country code, sponsorship need
@@ -269,6 +271,7 @@ Private values (your profile, target lists, the run-link token, your e-mail addr
 | `clearance_negations` | `'\\b(?:no\|not\|without\|never\|nor)\\b[^.;]{0,40}$'` |  |
 | `residence_check.eu_markets` | `['Netherlands', 'Ireland']` | "EU citizens only" also counts in every other market |
 | `client_placement` | `['\\bjoin(?:ing)?\\s+a\\s+(?:leading\|global\|major\|top[- ]...` |  |
+| `client_placement_exempt` | `['Accenture', 'EY', 'Ernst & Young', 'EY-Parthenon', 'McKins...` |  |
 | `other_places` | `['egypt', 'cairo', 'alexandria', 'giza', 'jordan', 'amman', ...` |  |
 | `remote_filler_words` | `['remote', 'remotely', 'fully', 'full', 'time', 'part', 'fir...` |  |
 

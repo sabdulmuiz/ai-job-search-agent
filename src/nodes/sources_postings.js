@@ -109,6 +109,21 @@ const apifyRuns = [];
   }
 });
 
+// ---- 10 Dec 2026: the career-site trial (alfalfa's Career Site Jobs Scraper), read a day after it started ----
+const csRead = (P.career_read || null);
+let careerRun = null;
+if (csRead) {
+  const j = safeAll('Read Career Sites (Apify)')[0] || {}, body = bodyOf(j);
+  const ok = okStatus(j) && Array.isArray(body), list = ok ? body : [];
+  careerRun = { id: csRead.id, started: csRead.started, status: csRead.status, usd: csRead.usd, ok, n: list.length, error: ok ? '' : clean(JSON.stringify((body || {}).error || j.error || j.statusCode || 'no answer')).slice(0, 160) };
+  for (const x of list) {
+    const c = srcCareerSite(x);
+    if (c) cands.push(c);
+  }
+}
+const csStart = (() => { if (!P.career_start) return null; const j = safeAll('Start Career Sites (Apify)')[0] || {}, d = (bodyOf(j) || {}).data || {};
+  return { date: P.career_start.date, ok: okStatus(j) && !!d.id, id: d.id || '', status: d.status || '', error: okStatus(j) ? '' : clean(JSON.stringify((bodyOf(j) || {}).error || j.statusCode || 'no answer')).slice(0, 160) }; })();
+
 // ---- JSearch: its dates are never used; the role's own page decides ----
 const jsOut = safeAll('JSearch');
 const jsRuns = [];
@@ -202,4 +217,6 @@ for (const m of merged) {
   }
 }
 stats.page_time_s = Math.round((Date.now() - t0) / 1000);
-return [{ json: { merged, emailIds, emailCount, apifyRuns, jsRuns, jsRemaining, stats } }];
+if (careerRun) { careerRun.kept = stats.kept.career_sites || 0; careerRun.only_here = merged.filter(m => m.sources.length === 1 && m.sources[0] === 'career_sites').length;
+  careerRun.dropped_before = careerRun.n - careerRun.kept; }
+return [{ json: { merged, emailIds, emailCount, apifyRuns, jsRuns, jsRemaining, stats, careerRun, csStart } }];

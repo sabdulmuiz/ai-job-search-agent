@@ -6,4 +6,4 @@ const q = j.query || {};
 const h = Object.fromEntries(Object.entries(j.headers || {}).map(([k, v]) => [k.toLowerCase(), v]));
 const kind = ['catchup', 'pause', 'backlog'].includes(q.kind) ? q.kind : 'button';   // backlog = the evening backlog run (Part G)
 return [{ json: { mode: 'live', trigger: kind, link_token: String(h['x-agent-token'] || ''), pause_until: String(q.until || '').trim(),
-  power: ['battery', 'mains'].includes(q.power) ? q.power : '', market: String(q.market || '').trim().slice(0, 40) } }];   // &market=UK, one run's focus
+  power: ['battery', 'mains', 'asleep'].includes(q.power) ? q.power : '', market: String(q.market || '').trim().slice(0, 40) } }];   // &market=UK, one run's focus; 10 Dec: power=asleep is the catch-up giving up at 12:00 (no full wake)

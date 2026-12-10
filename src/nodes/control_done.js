@@ -17,6 +17,6 @@ if (g.control_write) {
 }
 // a stopped run (Runs not read in time, n8n API not reachable for the catch-up) writes its own row, mode "stopped", with the reason in note
 g.paused_run_row = g.stopped_row ? { run_id: CFG.run_id.replace(/-(live|link)$/, '') + '-stopped', date: CFG.started ? xlDateTime(CFG.started) : xlDate(CFG.today), mode: 'stopped',
-  note: (g.guard + ': ' + g.why).slice(0, 250), model: '', prompt_version: CFG.prompt_version } : g.paused_row ? { run_id: CFG.run_id.replace(/-(live|link)$/, '') + '-paused', date: CFG.started ? xlDateTime(CFG.started) : xlDate(CFG.today), mode: 'paused',
+  note: (['asleep', 'slowgraph'].includes(g.guard) ? g.why : g.guard + ': ' + g.why).slice(0, 250), model: '', prompt_version: CFG.prompt_version } : g.paused_row ? { run_id: CFG.run_id.replace(/-(live|link)$/, '') + '-paused', date: CFG.started ? xlDateTime(CFG.started) : xlDate(CFG.today), mode: 'paused',
   model: '', prompt_version: CFG.prompt_version } : null;
 return [{ json: g }];

@@ -13,6 +13,11 @@ const msg = (subject, html) => [{ json: { message: { subject, body: { contentTyp
   toRecipients: [{ emailAddress: { address: clean(E.to) } }] }, me_url: `${CFG.endpoints.graph}/me?$select=mail,userPrincipalName` } }];
 if (err) {
   const ex = err.execution || {}, x = ex.error || {};
+  // the run guard stopped the run on purpose (Stop Notice): the Mac asleep on battery, or Graph too slow
+  const sm = String(x.message || '').match(/^Stopped cleanly: (?:(battery \/ asleep|slow Graph): )?([\s\S]*)$/);
+  if (sm) return msg(`Job agent, ${dayName(CFG.today)}: the run stopped (${sm[1] || 'stopped'})`, `<p>Today's run (execution ${hx(ex.id || '?')}) stopped before it began, on purpose: `
+    + (sm[1] === 'battery / asleep' ? 'the Mac was asleep on battery, so the workbook could not be reached in time.' : sm[1] === 'slow Graph' ? 'the workbook (Microsoft Graph) answered too slowly.' : 'see below.')
+    + `</p><p>${hx(sm[2].slice(0, 400))}</p><p>Nothing else ran and nothing else was sent. Plug the Mac in overnight; press Run on the Dashboard to run now.</p>`);
   return msg(`Job agent, ${dayName(CFG.today)}: the run failed`, `<p>Today's run (execution ${hx(ex.id || '?')}) stopped at <b>${hx(ex.lastNodeExecuted || (x.node && x.node.name) || 'an unknown step')}</b>.</p>`
     + `<p>Error: ${hx(String(x.message || 'no message').slice(0, 400))}</p><p>Nothing else was sent. The 08:45 review will look at it.</p>`);
 }

@@ -28,5 +28,22 @@ ok(any(o["allowed"] and "pay figures" in o["as"] for o in g["overlaps"]), "the p
 ok(any(o["allowed"] and "tool" in o["as"] for o in g["overlaps"]) or not g["overlaps"], "a run of tool names only (Excel, SQL and Power BI) is allowed")
 _, t = run("answers_good.md")
 ok(all("right to work" not in o["text"] or o["allowed"] for o in t["results"][0]["overlaps"]), "the UK right-to-work sentence is fixed wording, allowed")
+# links are skipped. A posting writing "AI" and a CV whose repo link is github.com/<user>/ai-job-search-agent pass;
+# the same lowercase "ai" written in prose is still flagged.
+import tempfile
+with tempfile.TemporaryDirectory() as d:
+    d = pathlib.Path(d)
+    (d / "jd.txt").write_text("Junior Revenue Analyst at Pebblebrook Foods. You will use AI tools and SQL to build revenue reports for the sales team.\n", encoding="utf-8")
+    (d / "cv.tex").write_text("\\begin{document}\n\\resumeItem{Built an AI agent in n8n: \\href{https://github.com/exampleuser/ai-job-search-agent}{github.com/exampleuser/ai-job-search-agent}}\n\\end{document}\n", encoding="utf-8")
+    (d / "notes.md").write_text("## Note\nHi Sam, the repo is at github.com/exampleuser/ai-job-search-agent and my profile is linkedin.com/in/example-person.\n", encoding="utf-8")
+    (d / "prose.md").write_text("## Note\nHi Sam, I built an ai agent that reads job boards.\n", encoding="utf-8")
+    def run2(f):
+        p = subprocess.run([sys.executable, str(EC), str(d / "jd.txt"), str(d / f), "--title", "Junior Revenue Analyst", "--json"], capture_output=True, text=True)
+        return json.loads(p.stdout.rsplit("ECHO RESULT", 1)[0])["results"][0]
+    for f in ("cv.tex", "notes.md"):
+        r = run2(f)
+        ok(not any(t["tool"] == "AI" for t in r["tool_forms"]), f"{f}: the lowercase repo link (https:// and bare github.com/...) is not read as the posting's AI written wrongly")
+    r = run2("prose.md")
+    ok(any(t["tool"] == "AI" and t["written"] == "ai" for t in r["tool_forms"]), "prose that writes 'ai' in lower case is still flagged")
 print(f"\n{fails} FAILED" if fails else "\nALL PASSED")
 sys.exit(1 if fails else 0)

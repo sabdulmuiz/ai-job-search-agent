@@ -1,7 +1,8 @@
 #!/bin/bash
 # Installs a LaunchAgent that runs run_awake.sh every 60 seconds: the Mac stays awake while a run of the agent is in
 # progress (however long it takes) and is released within 90 seconds of the end. No sudo. Remove with --remove.
-#   install_run_awake.sh <workflow id>      or      install_run_awake.sh --remove
+#   install_run_awake.sh <workflow id> [files folder]     or      install_run_awake.sh --remove
+# with the agent's files folder (Config sponsor_check.files_dir) it also writes power_state.json there every minute.
 set -euo pipefail
 LABEL="com.jobsearchagent.runawake"
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
@@ -9,6 +10,7 @@ if [ "${1:-}" = "--remove" ]; then
   launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true; rm -f "$PLIST"; echo "removed $LABEL"; exit 0
 fi
 WF="${1:?workflow id}"
+FILES="${2:-}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 # launchd may not run a script inside ~/Desktop (macOS privacy protection: exit 126), so the script is copied
 # to ~/.job-search-agent (like the catch-up job) and run with /bin/bash from there. Run this again after changing run_awake.sh.
@@ -21,7 +23,7 @@ cat > "$PLIST" <<PL
 <plist version="1.0">
 <dict>
   <key>Label</key><string>$LABEL</string>
-  <key>ProgramArguments</key><array><string>/bin/bash</string><string>$DEST/run_awake.sh</string><string>$WF</string></array>
+  <key>ProgramArguments</key><array><string>/bin/bash</string><string>$DEST/run_awake.sh</string><string>$WF</string><string>$HOME/.n8n/database.sqlite</string><string>$FILES</string></array>
   <key>StartInterval</key><integer>60</integer>
   <key>RunAtLoad</key><true/>
   <key>StandardErrorPath</key><string>$HOME/Library/Logs/job-search-agent-runawake.log</string>

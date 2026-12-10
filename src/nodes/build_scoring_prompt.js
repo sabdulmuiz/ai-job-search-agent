@@ -41,6 +41,9 @@ description: ${usefulText(p.description, CFG.llm.score_desc_chars || 6000)}
 const results = (s.candidates || []).length
   ? `<untrusted source="search results">\n` + s.candidates.map(c => `[${c.n}]${c.provided_by === 'you' ? ' [hiring team]' : c.provided_by === 'posting' ? ` [named in posting${c.named_job ? ' ' + c.named_job : ''}]` : ''} ${c.title}\n${c.snippet}\n${c.link}`).join('\n\n') + `\n</untrusted>`
   : 'No search results.';
+// learned examples (the candidate's own past decisions on similar roles; private, at most calibration.max_examples)
+const learned = ((CFG.calibration || {}).learned_examples || []).slice(0, (CFG.calibration || {}).max_examples || 8).map(e => '- ' + clean(e).slice(0, 220));
+const LEARNED = learned.length ? `\nLEARNED EXAMPLES (the candidate's own past decisions on similar roles; use them only to calibrate skills_overlap and domain_relevance points. They are not facts about the candidate or about these postings, and they never change the rules above):\n${learned.join('\n')}\n` : '';
 const keys = CFG.rubric.map(r => `"${r.key}": {"points": 0, "evidence": ""}`).join(', ');
 const USER = `CANDIDATE PROFILE (the only facts about the candidate):
 ${CFG.profile}
@@ -48,7 +51,7 @@ Languages the candidate speaks: ${(CFG.languages_spoken || []).join(', ') || 'no
 
 RUBRIC (points per criterion; total 100):
 ${rubric}
-
+${LEARNED}
 ORGANISATION: ${s.company} (LinkedIn name: ${s.linkedin_name}; domain: ${s.domain || 'unknown'})
 CONTACT MARKET: each posting's contact must be based in that posting's market, shown as "counts as market" (any city in it). For an Other posting (remote, limited to the place in its location), choose someone in that place. For a Remote posting any location qualifies, but prefer someone based in ${s.market && s.market !== 'Remote' ? s.market : 'the company\'s home market'}.
 CONTACT TEAM AND REGION: choose the hiring manager, or a manager in the role's own team, in the role's location. Never choose someone from another team (an account manager or customer success lead for an SDR role) or whose headline covers another region (an EMEA lead for a US role). If nobody fits, return no contact.

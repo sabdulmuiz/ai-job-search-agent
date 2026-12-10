@@ -23,7 +23,8 @@ PANEL = "#1A2145"
 SANS = "system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"
 MONO = "ui-monospace,'SF Mono','JetBrains Mono','Cascadia Code',Menlo,Consolas,monospace"
 
-# Real counts. run: one morning run. applications: the tracker's totals.
+# Real counts. run: one morning run, an example that make_public never changes. applications: the tracker's totals
+# in the README's markets (make_public writes them: tailored applications, interviews, roles tracked).
 NUMBERS = {
     "run": [
         (307, "Collected", "alerts and job boards"),
@@ -32,7 +33,7 @@ NUMBERS = {
         (21, "Shortlisted", "a strong fit"),
         (19, "Ready to apply", "fit 85 or above"),
     ],
-    "applications": {"tailored": 66, "replies": 6, "tracked": 269},
+    "applications": {"tailored": 33, "interviews": 1, "tracked": 144},
 }
 
 
@@ -51,16 +52,19 @@ def txt(x, y, s, size, fill=TEXT, weight=400, anchor="start", font=SANS, op=None
     return "<text %s>%s</text>" % (" ".join(a), s)
 
 
-def frame(w, h, title, desc, css, defs, body, rx=26, flat=False):
+def frame(w, h, title, desc, css, defs, body, rx=26, flat=False, glow_at=(".5", "0"), border=False):
+    """The dark navy card. glow_at: where the soft radial glow sits (fractions of the card); border: a thin light edge."""
     glow = "" if flat else '<rect width="%d" height="%d" fill="url(#glow)"/>' % (w, h)
+    edge = ('<rect x=".75" y=".75" width="%s" height="%s" rx="%s" fill="none" stroke="%s" stroke-opacity=".14" stroke-width="1.5"/>'
+            % (w - 1.5, h - 1.5, rx - .75, TEXT)) if border else ""
     return (
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" width="%d" height="%d" role="img" aria-labelledby="t d">\n'
         '<title id="t">%s</title>\n<desc id="d">%s</desc>\n<style>%s</style>\n'
         '<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="%s"/><stop offset="1" stop-color="%s"/></linearGradient>'
-        '<radialGradient id="glow" cx=".5" cy="0" r=".7"><stop offset="0" stop-color="%s" stop-opacity=".28"/><stop offset="1" stop-color="%s" stop-opacity="0"/></radialGradient>'
+        '<radialGradient id="glow" cx="%s" cy="%s" r=".7"><stop offset="0" stop-color="%s" stop-opacity=".28"/><stop offset="1" stop-color="%s" stop-opacity="0"/></radialGradient>'
         '<clipPath id="card"><rect width="%d" height="%d" rx="%d"/></clipPath>%s</defs>\n'
-        '<g clip-path="url(#card)"><rect width="%d" height="%d" fill="url(#bg)"/>%s\n%s\n</g></svg>\n'
-        % (w, h, w, h, title, desc, css, NIGHT, DEEP, INDIGO, INDIGO, w, h, rx, defs, w, h, glow, body)
+        '<g clip-path="url(#card)"><rect width="%d" height="%d" fill="url(#bg)"/>%s\n%s\n</g>%s</svg>\n'
+        % (w, h, w, h, title, desc, css, NIGHT, DEEP, glow_at[0], glow_at[1], INDIGO, INDIGO, w, h, rx, defs, w, h, glow, body, edge)
     )
 
 
@@ -131,6 +135,15 @@ def icon(name, cx, cy, col=TEXT):
     return '<g transform="translate(%s %s)">%s</g>' % (cx, cy, d)
 
 
+def wrap2(s):
+    """Two lines, split at the space that keeps the longer line shortest (for labels under a stop or a column)."""
+    w = s.split(" ")
+    if len(w) < 2:
+        return [s]
+    cut = min(range(1, len(w)), key=lambda i: max(len(" ".join(w[:i])), len(" ".join(w[i:]))))
+    return [" ".join(w[:cut]), " ".join(w[cut:])]
+
+
 SKY_DEFS = (
     '<linearGradient id="sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFD08A"/><stop offset=".5" stop-color="%s"/><stop offset="1" stop-color="#F59A2E"/></linearGradient>' % AMBER
 )
@@ -182,7 +195,7 @@ def hero(tagline=("Scout looks.", "You apply."), line="The job search that runs 
     b.append('<g class="refl">%s</g>' % "".join('<rect x="%s" y="%s" width="%s" height="3" rx="1.5" fill="%s" opacity="%s"/>' % (sx - w / 2, y, w, AMBER, o) for y, w, o in ((334, 180, .42), (347, 118, .3), (359, 66, .2))))
 
     # words
-    b.append(txt(64, 86, "N8N WORKFLOW  ·  OPEN SOURCE", 13, PERI, 700, ls=2))
+    b.append(txt(64, 86, "N8N WORKFLOW  ·  OPEN SOURCE", 18, PERI, 700, ls=2))
     b.append(txt(62, 158, "Job Search Agent", 66, TEXT, 800, ls=-1.2))
     b.append('<text x="64" y="208" font-family="%s" font-size="29" font-weight="600" fill="%s">%s <tspan fill="%s">%s</tspan></text>' % (SANS, TEXT, tagline[0], AMBER, tagline[1]))
     b.append(txt(64, 256, line, 20, "#B9C1FF", 500))
@@ -193,12 +206,12 @@ def hero(tagline=("Scout looks.", "You apply."), line="The job search that runs 
     for i in range(6):
         b.append(role_card(676, py - 16, "card c%d" % i, ' opacity="0"'))
     # the shortlist goes out
-    px, pyy, pw, ph = 1070, 158, 164, 142
+    px, pyy, pw, ph = 1070, 152, 164, 154
     b.append('<line x1="%s" y1="%s" x2="%s" y2="%s" stroke="%s" stroke-opacity=".55" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="2 11" class="flow"/>' % (sx + 60, py, px, py, AMBER))
     b.append('<rect x="%s" y="%s" width="%s" height="%s" rx="16" fill="#121834" fill-opacity=".94" stroke="%s" stroke-opacity=".55" stroke-width="1.5"/>' % (px, pyy, pw, ph, INDIGO))
-    b.append(txt(px + 18, pyy + 25, "SHORTLIST", 11, PERI, 700, ls=1.6))
+    b.append(txt(px + 18, pyy + 30, "SHORTLIST", 18, PERI, 700, ls=1.4))
     for j in range(3):
-        y = pyy + 50 + j * 30
+        y = pyy + 62 + j * 30
         b.append('<g class="r%d"><circle cx="%s" cy="%s" r="9" fill="none" stroke="%s" stroke-width="2"/>'
                  '<path class="k%d" d="M%s %s l3.2 3.2 l5.6 -6.4" pathLength="1" stroke-dasharray="1 1" stroke="%s" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'
                  '<rect x="%s" y="%s" width="%s" height="6" rx="3" fill="%s" opacity=".9"/><rect x="%s" y="%s" width="%s" height="5" rx="2.5" fill="%s" opacity=".5"/></g>'
@@ -207,7 +220,7 @@ def hero(tagline=("Scout looks.", "You apply."), line="The job search that runs 
         b.append('<circle class="dot d%d" cx="%s" cy="%s" r="6" fill="%s" opacity="0"/>' % (j, sx + 62, py, AMBER))
     b.append(scout(sx, gy))
 
-    b.append(txt(64, 392, foot, 14.5, PERI, 500, op=.9))
+    b.append(txt(64, 394, foot, 18, PERI, 500, op=.9))
 
     return frame(W, H, "Job Search Agent. %s %s" % tagline,
                  "Scout, a small node-shaped robot, stands at daybreak. New job roles flow in on the left and a shortlist of three ticked roles fills on the right while the sun rises. " + line + " " + foot,
@@ -247,7 +260,7 @@ def scout_tile(loop=3.0, flat=False):
 # ---------------------------------------------------------------- the route
 
 def route():
-    W, H, T = 1280, 322, 16
+    W, H, T = 1280, 352, 16
     stops = [("/setup", "Set up your profile", AMBER, "setup"),
              ("/run-now", "Find and score roles", INDIGO, "run"),
              ("/review-run", "Check the shortlist", INDIGO, "review"),
@@ -278,10 +291,10 @@ def route():
     css.append("@media (prefers-reduced-motion: reduce){*{animation:none!important}.on{opacity:1}.done{stroke-dashoffset:0}.walk{transform:translateX(%.1fpx)}.t{fill-opacity:1}}" % (x1 - x0))
     b = []
     lx = W - 56
-    b.append(txt(lx, 44, "you do it", 13, TEXT, anchor="end", op=.8))
-    b.append('<rect x="%s" y="33" width="12" height="12" rx="3.5" fill="%s"/>' % (lx - 82, AMBER))
-    b.append(txt(lx - 104, 44, "the agent does it", 13, TEXT, anchor="end", op=.8))
-    b.append('<rect x="%s" y="33" width="12" height="12" rx="3.5" fill="%s"/>' % (lx - 236, INDIGO))
+    b.append(txt(lx, 46, "you do it", 18, TEXT, anchor="end", op=.8))
+    b.append('<rect x="%s" y="32" width="15" height="15" rx="4" fill="%s"/>' % (lx - 104, AMBER))
+    b.append(txt(lx - 128, 46, "the agent does it", 18, TEXT, anchor="end", op=.8))
+    b.append('<rect x="%s" y="32" width="15" height="15" rx="4" fill="%s"/>' % (lx - 297, INDIGO))
     b.append('<line x1="%d" y1="%d" x2="%d" y2="%d" stroke="%s" stroke-opacity=".35" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="2 11" class="flow"/>' % (x0, ly, x1, ly, PERI))
     b.append('<line x1="%d" y1="%d" x2="%d" y2="%d" pathLength="1" stroke="%s" stroke-width="3" stroke-dasharray="1 1" class="done"/>' % (x0, ly, x1, ly, PERI))
     for i, (cmd, sub, col, ic) in enumerate(stops):
@@ -291,12 +304,13 @@ def route():
         g.append('<rect x="%.1f" y="%d" width="52" height="52" rx="15" fill="%s" stroke="%s" stroke-opacity=".45" stroke-width="2"/>' % (cx - 26, ly - 26, NIGHT, PERI))
         g.append(icon(ic, cx, ly, PERI))
         g.append('<g class="on" opacity="0"><rect x="%.1f" y="%d" width="52" height="52" rx="15" fill="%s"/>%s</g>' % (cx - 26, ly - 26, col, icon(ic, cx, ly, NIGHT if col == AMBER else TEXT)))
-        g.append(txt("%.1f" % cx, ly + 66, cmd, 16, AMBER if col == AMBER else "#B9C1FF", 700, anchor="middle", font=MONO, op=.55, cls="t"))
-        g.append(txt("%.1f" % cx, ly + 90, sub, 13.5, TEXT, anchor="middle", op=.66))
+        g.append(txt("%.1f" % cx, ly + 66, cmd, 18, AMBER if col == AMBER else "#B9C1FF", 700, anchor="middle", font=MONO, op=.55, cls="t"))
+        for k, part in enumerate(wrap2(sub)):
+            g.append(txt("%.1f" % cx, ly + 94 + k * 23, part, 18, TEXT, anchor="middle", op=.66))
         g.append("</g>")
         b.append("".join(g))
     b.append('<g class="walk">%s</g>' % scout(x0, ly - 34, .4, ticket=False))
-    b.append(txt(56, H - 24, "Each stop is a skill you can run in Claude Code. /run-now also runs by itself every morning.", 13, PERI, op=.8))
+    b.append(txt(56, H - 28, "Each stop is a skill you can run in Claude Code. /run-now also runs by itself every morning.", 18, PERI, op=.8))
     return frame(W, H, "The route, from setup to interview",
                  "Seven stops in order, each one a skill: setup, run-now, review-run, build-packs, apply-assist, reach-out and interview-prep. Scout walks from stop to stop. Indigo stops are done by the agent and amber stops by you.",
                  "".join(css), SCOUT_DEFS, "\n".join(b))
@@ -305,7 +319,7 @@ def route():
 # ---------------------------------------------------------------- one pack
 
 def pack():
-    W, H, T = 1280, 440, 13
+    W, H, T = 1280, 456, 13
     cx, gy = 452, 262
     py = gy - 66
     css = [scout_css(), ".flow{animation:flow 1.6s linear infinite}@keyframes flow{to{stroke-dashoffset:-26}}", ".card,.pg{transform-box:fill-box;transform-origin:center}"]
@@ -329,34 +343,37 @@ def pack():
     for i, w in enumerate((114, 96, 108, 74, 114, 88, 102, 60)):
         b.append('<rect x="104" y="%d" width="%d" height="5" rx="2.5" fill="%s" opacity=".5"/>' % (156 + i * 17, w, PERI))
     b.append(txt(161, 340, "Job posting", 19, TEXT, 700, anchor="middle"))
-    b.append(txt(161, 363, "hidden text removed, then scored", 13.5, TEXT, anchor="middle", op=.62))
+    b.append(txt(161, 366, "hidden text removed,", 18, TEXT, anchor="middle", op=.62))
+    b.append(txt(161, 389, "then scored", 18, TEXT, anchor="middle", op=.62))
     # into Scout
     b.append('<line x1="244" y1="%s" x2="%s" y2="%s" stroke="%s" stroke-opacity=".4" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="2 11" class="flow"/>' % (py, cx - 60, py, PERI))
     b.append(role_card(252, py - 16, "card go", ' opacity="0"'))
     b.append(txt(cx, 340, "Draft", 19, TEXT, 700, anchor="middle"))
-    b.append(txt(cx, 363, "your tailored CV and cover letter,", 13.5, TEXT, anchor="middle", op=.62))
-    b.append(txt(cx, 381, "nothing invented", 13.5, TEXT, anchor="middle", op=.62))
+    for k, part in enumerate(("your tailored CV", "and cover letter,", "nothing invented")):
+        b.append(txt(cx, 366 + k * 23, part, 18, TEXT, anchor="middle", op=.62))
     # the pages
     sxp = 742
     b.append('<line x1="%s" y1="%s" x2="%s" y2="%s" stroke="%s" stroke-opacity=".55" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="2 11" class="flow"/>' % (cx + 60, py, sxp - 96, py, AMBER))
     for label, rot, j in pages:
         x = sxp - 58 + (j - 1) * 46
         g = ['<g class="pg p%d"><rect x="%s" y="118" width="116" height="152" rx="9" fill="%s" stroke="#C9CEEA" stroke-width="1"/>' % (j, x, TEXT)]
-        g.append(txt(x + 14, 142, label, 12, "#3A459F", 700, ls=.6))
+        g.append(txt(x + 12, 144, label, 18, "#3A459F", 700, ls=.3))
         for i, w in enumerate((88, 74, 84, 58, 88, 70, 80)):
-            g.append('<rect x="%s" y="%d" width="%d" height="4" rx="2" fill="#9AA3C7" opacity=".7"/>' % (x + 14, 156 + i * 14, w))
+            g.append('<rect x="%s" y="%d" width="%d" height="4" rx="2" fill="#9AA3C7" opacity=".7"/>' % (x + 14, 160 + i * 14, w))
         g.append("</g>")
         b.append("".join(g))
     b.append('<g class="lens" opacity="0"><circle cx="%s" cy="180" r="27" fill="%s" fill-opacity=".14" stroke="%s" stroke-width="4.5"/><path d="M%s 200 l20 20" stroke="%s" stroke-width="6" stroke-linecap="round"/></g>' % (sxp - 40, AMBER, AMBER, sxp - 21, AMBER))
     b.append(txt(sxp, 340, "Second reader", 19, TEXT, 700, anchor="middle"))
-    b.append(txt(sxp, 363, "every claim traced back to your CV", 13.5, TEXT, anchor="middle", op=.62))
+    b.append(txt(sxp, 366, "every claim traced back", 18, TEXT, anchor="middle", op=.62))
+    b.append(txt(sxp, 389, "to your CV", 18, TEXT, anchor="middle", op=.62))
     # what you get
     for j, label in enumerate(("CV, one page", "Cover letter, 250 words", "Form answers, counted", "Apply link checked")):
         y = 132 + j * 52
         b.append('<g class="q%d"><circle cx="960" cy="%s" r="14" fill="%s"/>'
                  '<path class="x%d" d="M953.5 %s l4.6 4.6 l8.4 -9.4" pathLength="1" stroke-dasharray="1 1" stroke="%s" stroke-width="2.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>%s</g>'
                  % (j, y, AMBER, j, y, NIGHT, txt(988, y + 7, label, 20, TEXT, 600)))
-    b.append(txt(960 - 14, 363, "Then you read it and press submit.", 13.5, TEXT, op=.62))
+    b.append(txt(960 - 14, 366, "Then you read it", 18, TEXT, op=.62))
+    b.append(txt(960 - 14, 389, "and press submit.", 18, TEXT, op=.62))
     b.append(scout(cx, gy))
     return frame(W, H, "What goes into one application pack",
                  "A job posting is cleaned and scored, Scout drafts a CV, a cover letter and form answers from your master CV, a second reader checks every claim, and four ticks appear: CV one page, cover letter 250 words, form answers counted, apply link checked.",
@@ -366,9 +383,9 @@ def pack():
 # ---------------------------------------------------------------- one run
 
 def run(rows):
-    W, H, T = 1280, 414, 11
+    W, H, T = 1280, 474, 11
     top = rows[0][0]
-    bx, bw, y0, pitch = 610, 610, 108, 54
+    bx, bw, y0, pitch = 610, 610, 112, 64
     css = [".bar{transform-box:fill-box;transform-origin:left center}"]
     for i in range(len(rows)):
         a = 5 + i * 12
@@ -376,8 +393,8 @@ def run(rows):
         css.append("@keyframes b%d{0%%,%d%%{transform:scaleX(0)}%d%%,94%%{transform:scaleX(1);opacity:1}99%%,100%%{transform:scaleX(1);opacity:0}}" % (i, a, a + 9))
         css.append("@keyframes n%d{0%%,%d%%{opacity:.28}%d%%,94%%{opacity:1}99%%,100%%{opacity:.28}}" % (i, a, a + 4))
     css.append("@media (prefers-reduced-motion: reduce){*{animation:none!important}}")
-    b = [txt(56, 52, "ONE MORNING RUN", 13, PERI, 700, ls=2)]
-    b.append(txt(W - 56, 52, "real counts from one run", 13, PERI, anchor="end", font=MONO, op=.8))
+    b = [txt(56, 54, "ONE MORNING RUN", 18, PERI, 700, ls=2)]
+    b.append(txt(W - 56, 54, "real counts from one run", 18, PERI, anchor="end", font=MONO, op=.8))
     for i, (num, name, sub) in enumerate(rows):
         y = y0 + i * pitch
         last = i == len(rows) - 1
@@ -386,52 +403,98 @@ def run(rows):
         g = ['<g class="n%d">' % i]
         g.append(txt(134, y + 8, str(num), 32, AMBER if last else TEXT, 700, anchor="end", font=MONO))
         g.append(txt(160, y, name, 19, TEXT, 700))
-        g.append(txt(160, y + 20, sub, 13.5, TEXT, op=.62))
+        g.append(txt(160, y + 25, sub, 18, TEXT, op=.62))
         g.append("</g>")
         g.append('<rect x="%d" y="%d" width="%d" height="14" rx="7" fill="%s" opacity=".1"/>' % (bx, y - 7, bw, PERI))
         g.append('<rect class="bar b%d" x="%d" y="%d" width="%.1f" height="14" rx="7" fill="%s"/>' % (i, bx, y - 7, w, col))
         b.append("".join(g))
-    b.append(txt(56, H - 28, "Bars are drawn to scale.", 13, PERI, op=.8))
+    b.append(txt(56, H - 30, "Bars are drawn to scale.", 18, PERI, op=.8))
     desc = "A funnel from one real run: " + ", ".join("%d %s" % (n, l.lower()) for n, l, _ in rows) + "."
     return frame(W, H, "One morning run in numbers", desc, "".join(css), "", "\n".join(b))
 
 
 # ---------------------------------------------------------------- every application
 
-def applications(tailored, replies, tracked):
-    """Every envelope is one tailored application. They drop in, the replied ones light up, then the three numbers arrive."""
-    sent = tailored
-    W, H, T = 1280, 384, 14
-    cols, px, py, top = 19, 50, 42, 54
-    gx0 = (W - (cols * px - 10)) / 2
-    lit = sorted(set(int(((j * 0.618034) + 0.31) % 1 * sent) for j in range(replies)))  # scattered, the same every build
-    css = [".e{animation:land %ds cubic-bezier(.2,.8,.2,1) both infinite}@keyframes land{0%%{opacity:0;transform:translateY(-12px)}5%%,89%%{opacity:1;transform:translateY(0)}95%%,100%%{opacity:0;transform:translateY(0)}}" % T]
-    css.append(".y{transform-box:fill-box;transform-origin:center;animation:reply %ds cubic-bezier(.3,1.5,.5,1) both infinite}@keyframes reply{0%%,30%%{opacity:0;transform:scale(.5)}35%%,88%%{opacity:1;transform:scale(1.08)}94%%,100%%{opacity:0;transform:scale(1.08)}}" % T)
-    for i, a in enumerate((8, 34, 46)):
-        css.append(".g%d{animation:g%d %ds ease-out both infinite}@keyframes g%d{0%%,%d%%{opacity:0;transform:translateY(8px)}%d%%,89%%{opacity:1;transform:translateY(0)}95%%,100%%{opacity:0;transform:translateY(0)}}" % (i, i, T, i, a, a + 6))
+def envelope_grid(n, gw=1100, gh=212, gap=.25):
+    """Columns, rows and envelope width for n envelopes: the biggest envelope (10 by 7, gaps a quarter of its width)
+    whose grid fits gw by gh. Few envelopes fill about 86% of the 1280 width; many shrink to fit the same box."""
+    best = None
+    for cols in range(1, max(n, 1) + 1):
+        rows = -(-max(n, 1) // cols)
+        ew = min(gw / (cols + (cols - 1) * gap), gh / (rows * .7 + (rows - 1) * gap))
+        key = (round(ew, 1), -(rows * cols - n))
+        if best is None or key > best[0]:
+            best = (key, cols, rows, ew)
+    _, cols, rows, ew = best
+    return cols, rows, min(ew, 96)
+
+
+def applications(tailored, interviews, tracked):
+    """Every envelope is one tailored application. They drop in one after another, then each interview turns amber
+    with a pop and one ring, and the three figures arrive in step: applications, interviews, roles tracked."""
+    W, T, gap = 1280, 14, .25
+    n = max(tailored, 0)
+    cols, rows, ew = envelope_grid(n)
+    eh, g = ew * .7, ew * gap
+    gw = cols * ew + (cols - 1) * g
+    gx0, top = (W - gw) / 2, 40
+    grid_bottom = top + rows * eh + (rows - 1) * g
+    ny = grid_bottom + 32 + 43            # the figures' baseline (60 px numbers, cap height about 43)
+    H = int(round(ny + 32 + 6 + 34))      # label, its descent, then the same padding as the top
+    k = ew / 40
+    lit = sorted(set(int(((j * 0.618034) + 0.31) % 1 * n) for j in range(min(interviews, n))))  # scattered, the same every build
+    slots = max(min(n, 40), 1)
+
+    def at(i):
+        return gx0 + (i % cols) * (ew + g), top + (i // cols) * (eh + g)
+
+    css = [".e,.y,.r,.f{animation-duration:%ds;animation-iteration-count:infinite;animation-fill-mode:both}" % T,
+           ".y,.r{transform-box:fill-box;transform-origin:center}"]
+    # envelopes land one after another, row by row, between 3% and 38% of the loop
+    for s in range(slots):
+        a = 3 + s * 35.0 / slots
+        css.append(".s%d{animation-name:s%d}@keyframes s%d{0%%,%.1f%%{opacity:0;transform:translateY(-%.0fpx);animation-timing-function:cubic-bezier(.2,.8,.3,1.25)}%.1f%%,90%%{opacity:1;transform:translateY(0)}96%%,100%%{opacity:0;transform:translateY(0)}}"
+                   % (s, s, s, a, ew * .35, a + 3))
+    # once all have landed, each interview pops amber and sends out one ring
+    p0 = 44.0
+    step = min(3.0, 14.0 / max(len(lit) - 1, 1))
+    pops = [p0 + j * step for j in range(len(lit))]
+    for j, p in enumerate(pops):
+        css.append(".y%d{animation-name:y%d}@keyframes y%d{0%%,%.1f%%{opacity:0;transform:scale(.7)}%.1f%%{opacity:1;transform:scale(1.25)}%.1f%%,90%%{opacity:1;transform:scale(1)}96%%,100%%{opacity:0;transform:scale(1)}}"
+                   % (j, j, j, p, p + 1.5, p + 3))
+        css.append(".r%d{animation-name:r%d;animation-timing-function:ease-out}@keyframes r%d{0%%,%.1f%%{opacity:0;transform:scale(1)}%.1f%%{opacity:.9;transform:scale(1.05)}%.1f%%,100%%{opacity:0;transform:scale(2.3)}}"
+                   % (j, j, j, p + 1, p + 1.6, p + 12))
+    # the figures: applications as the grid fills, interviews with the pops, roles tracked last
+    last = pops[-1] if pops else p0
+    for i, a in enumerate((22, p0 + 2, max(last + 8, 58))):
+        css.append(".f%d{animation-name:f%d}@keyframes f%d{0%%,%.1f%%{opacity:0;transform:translateY(10px)}%.1f%%,90%%{opacity:1;transform:translateY(0)}96%%,100%%{opacity:0;transform:translateY(0)}}"
+                   % (i, i, i, a, a + 4))
+    # no motion: the final state (every envelope, the interviews lit, all three figures)
     css.append("@media (prefers-reduced-motion: reduce){*{animation:none!important}}")
+
+    defs = ('<g id="env"><rect width="40" height="28" rx="5" fill="%s" stroke="%s" stroke-opacity=".5" stroke-width="1"/>'
+            '<path d="M3 5l17 11.5l17 -11.5" fill="none" stroke="%s" stroke-opacity=".6" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></g>'
+            '<g id="lit"><rect width="40" height="28" rx="5" fill="%s" stroke="#FFD08A" stroke-width="1"/>'
+            '<path d="M3 5l17 11.5l17 -11.5" fill="none" stroke="%s" stroke-opacity=".85" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></g>'
+            % (PANEL, PERI, PERI, AMBER, NIGHT))
     b = []
-    def envelope(x, y, on):
-        fill, edge, flap = (AMBER, "#FFD08A", NIGHT) if on else (PANEL, PERI, PERI)
-        return ('<rect x="%.1f" y="%s" width="40" height="28" rx="5" fill="%s" stroke="%s" stroke-opacity="%s" stroke-width="1.2"/>'
-                '<path d="M%.1f %s l17 11.5 l17 -11.5" fill="none" stroke="%s" stroke-opacity="%s" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>'
-                % (x, y, fill, edge, 1 if on else .5, x + 3, y + 5, flap, .85 if on else .6))
-    for i in range(sent):
-        x = gx0 + (i % cols) * px
-        y = top + (i // cols) * py
-        b.append('<g class="e" style="animation-delay:%.2fs">%s</g>' % (((i * 7) % sent) * 0.012, envelope(x, y, False)))
+    for i in range(n):
+        x, y = at(i)
+        b.append('<g class="e s%d"><use href="#env" transform="translate(%.1f %.1f) scale(%.4f)"/></g>' % (int(i * slots / n), x, y, k))
     for j, i in enumerate(lit):
-        x = gx0 + (i % cols) * px
-        y = top + (i // cols) * py
-        b.append('<g class="y" style="animation-delay:%.2fs">%s</g>' % (j * .22, envelope(x, y, True)))
-    ny = 300
-    # the three figures sit centred under the grid, one third of its width each
-    third = (cols * px - 10) / 3
-    for i, (num, label, col) in enumerate(((sent, "tailored applications", TEXT), (replies, "replies", AMBER), (tracked, "roles tracked", PERI))):
+        x, y = at(i)
+        b.append('<rect class="r r%d" x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="%.1f" fill="none" stroke="%s" stroke-width="3" opacity="0"/>'
+                 % (j, x, y, ew, eh, 5 * k, AMBER))
+        b.append('<g class="y y%d"><use href="#lit" transform="translate(%.1f %.1f) scale(%.4f)"/></g>' % (j, x, y, k))
+    third = gw / 3
+    figures = ((n, "tailored applications", TEXT), (interviews, "interview" if interviews == 1 else "interviews", AMBER), (tracked, "roles tracked", PERI))
+    for i, (num, label, col) in enumerate(figures):
         x = "%.1f" % (gx0 + third * (i + .5))
-        b.append('<g class="g%d">%s%s</g>' % (i, txt(x, ny, str(num), 64, col, 800, anchor="middle", ls=-1.5), txt(x, ny + 34, label, 19, TEXT, anchor="middle", op=.75)))
-    desc = "%d envelopes, one for each tailored application sent. %d of them light up in amber as replies. %d roles have been tracked in total." % (sent, replies, tracked)
-    return frame(W, H, "Tailored applications, one envelope each", desc, "".join(css), "", "\n".join(b))
+        b.append('<g class="f f%d">%s%s</g>' % (i, txt(x, "%.0f" % ny, str(num), 60, col, 800, anchor="middle", ls=-1.5),
+                                                txt(x, "%.0f" % (ny + 32), label, 20, TEXT, anchor="middle", op=.78)))
+    desc = "%d envelopes, one for each tailored application sent. %d light up in amber as interviews. %d roles tracked in total." % (n, interviews, tracked)
+    return frame(W, H, "Tailored applications, one envelope each", desc, "".join(css), defs, "\n".join(b),
+                 glow_at=("1", "0"), border=True)
 
 
 if __name__ == "__main__":

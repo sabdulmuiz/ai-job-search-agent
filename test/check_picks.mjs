@@ -88,7 +88,7 @@ const row = o => ({ id: ++n, company: 'Co' + n, role: 'Revenue Operations Analys
   ok(q[0].li && q[0].page === 'https://jobs.example/4' && !q.find(x => x.id === '1').li, 'LinkedIn link and company page found');
   ok(H.closedWording('<script>var m="This job has expired"</script><p>Apply now</p>') === '' && H.closedWording('<div>Sorry, this position has been filled.</div>') === 'position has been filled', 'closed wording counts only in visible text');
 }
-ok(H.contactNoTitle("Let's talk about AI in recruiting ⚡️") && !H.contactNoTitle('Head of Revenue Operations') && !H.contactNoTitle('Talent Acquisition Partner') && !H.contactNoTitle(''), 'a LinkedIn tagline is not a job title (Silverbirch Cloud, 19 Nov 2026)');
+ok(H.contactNoTitle("Let's talk about AI in recruiting ⚡️") && !H.contactNoTitle('Head of Revenue Operations') && !H.contactNoTitle('Talent Acquisition Partner') && !H.contactNoTitle(''), 'a LinkedIn tagline is not a job title (Pinecrest Finance, 19 Nov 2026)');
 // ---- cell writes on rows already in Pipeline (Expired Updates) ----
 {
   const AsyncFn = Object.getPrototypeOf(async function () {}).constructor;

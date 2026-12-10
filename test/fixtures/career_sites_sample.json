@@ -1,0 +1,14 @@
+[
+  { "id": "cs-1001", "title": "Revenue Operations Analyst", "organization": "Brightfold Analytics", "organization_url": "https://brightfold.example",
+    "url": "https://job-boards.greenhouse.io/brightfold/jobs/5550001", "apply_url": "https://job-boards.greenhouse.io/brightfold/jobs/5550001",
+    "date_posted": "2026-12-09T08:00:00Z", "date_created": "2026-12-10T05:10:00Z", "date_posted_approximate": false,
+    "locations_normalized": ["London, England, United Kingdom"], "work_arrangement": "hybrid", "employment_type": ["Full-time"],
+    "salary_text": "£38,000 - £44,000 per year", "description_text": "You will own pipeline reporting in Salesforce and HubSpot for the commercial team, build dashboards in Looker Studio and keep the CRM clean. Two years in sales or revenue operations, strong Excel and SQL. Work with sales leaders on territory and quota planning, forecast accuracy and win-rate analysis every week.",
+    "source": "greenhouse", "source_type": "ats", "source_domain": "job-boards.greenhouse.io", "source_job_id": "5550001" },
+  { "id": "cs-1002", "title": "Business Analyst", "organization": "", "domain_derived": "www.quayline-logistics.example",
+    "url": "https://quayline.wd3.myworkdayjobs.com/en-US/Careers/job/Leeds/Business-Analyst_R-1002", "date_posted": "2026-12-08", "date_posted_approximate": true,
+    "locations": ["Leeds, United Kingdom"], "work_arrangement": "onsite", "description_html": "<p>Gather requirements and map processes for the logistics planning team.</p>",
+    "salary": { "currency": "GBP", "value": { "minValue": 35000, "maxValue": 40000, "unitText": "YEAR" } }, "source": "workday" },
+  { "id": "cs-1003", "title": "", "organization": "Larkspur", "url": "https://jobs.lever.co/larkspur/abc" },
+  { "id": "cs-1004", "title": "Data Analyst", "organization": "Moorgate Retail", "url": "", "apply_url": "" }
+]

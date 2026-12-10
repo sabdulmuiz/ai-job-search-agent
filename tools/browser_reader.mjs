@@ -35,24 +35,33 @@ const H = new Function('$', read('_helpers.js') + '\nreturn { titleTrack, exclud
 const tracks = Object.keys(C.tracks || {});
 const BX = C.browser_reader || {};
 const UA = (C.careers_sites || {}).user_agent || 'Mozilla/5.0 (compatible; job-search-agent/1.0)';
-const PAUSE = BX.pause_ms ?? 2500, SITE_S = BX.site_timeout_s ?? 60, TOTAL_S = BX.total_time_s ?? 600;
+const PAUSE = Number(process.env.BROWSER_READER_PAUSE_MS || (BX.pause_ms ?? 2500)), SITE_S = BX.site_timeout_s ?? 60, TOTAL_S = BX.total_time_s ?? 600;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const jitter = () => sleep(PAUSE + Math.floor(Math.random() * PAUSE));
 
 // on battery after a dark wake the Mac is half asleep (no network, timers paused). Do not start: check every
 // 3 minutes until a full wake or the charger is connected; give up at 12:00 with a log line. pmset is only read, never changed.
-if (!args.includes('--no-wake-wait')) {
-  const giveUp = Number(process.env.BROWSER_READER_GIVE_UP || 1200);
+// asleep = on battery without a full wake right now (IOPMrootDomain's System Capabilities has no graphics bit), or,
+// when that cannot be read, the pmset log's last wake was a dark wake or none is logged. On 10 Dec the reader read one site and
+// timed out on two (4,441 s each) with dark_wake false. With no full wake by 12:00 every site is "skipped: asleep on battery"
+// and nothing is read; the same check runs before each site, so the list is never read in half.
+const giveUp = Number(process.env.BROWSER_READER_GIVE_UP || 1200);
+const POLL_MS = Number(process.env.BROWSER_READER_WAKE_POLL_MS || 180000);
+const noWait = args.includes('--no-wake-wait');
+const hhmmNow = () => { const d = new Date(); return d.getHours() * 100 + d.getMinutes(); };
+// waits for a full wake; false when 12:00 (giveUp) comes first
+async function awake(where) {
+  if (noWait) return true;
   let w = powerState();
-  while (w.source === 'on battery' && w.dark_wake) {
-    const d = new Date(), hhmm = d.getHours() * 100 + d.getMinutes();
-    if (hhmm >= giveUp) { console.log(`${d.toISOString()} not started: Mac never fully woke (on battery after a dark wake until 12:00)`); process.exit(0); }
-    console.log(`${d.toISOString()} waiting: on battery after a dark wake (${w.last_wake}); checking again in 3 minutes`);
-    await sleep(180000);
+  while (w.asleep) {
+    const d = new Date();
+    if (hhmmNow() >= giveUp) { console.log(`${d.toISOString()} not read: Mac never fully woke ${where} (on battery without a full wake until ${String(giveUp).padStart(4, '0').replace(/(..)$/, ':$1')})`); return false; }
+    console.log(`${d.toISOString()} waiting ${where}: on battery without a full wake (${w.why}); checking again in ${Math.round(POLL_MS / 1000)} s`);
+    await sleep(POLL_MS);
     w = powerState();
   }
+  return true;
 }
-
 let sites = [];
 try { sites = JSON.parse(fs.readFileSync(sitesFile, 'utf8')); } catch (e) { console.error(`no sites file (${sitesFile}): ${e.message}`); }
 if (only) sites = sites.filter(s => `${s.board} ${(s.companies || []).join(' ')}`.toLowerCase().includes(only));
@@ -152,8 +161,25 @@ const jobPage = async (page, p) => {
 };
 
 const t0 = Date.now(), result = { written_at: new Date().toISOString(), date: new Date().toISOString().slice(0, 10), user_agent: UA, sites: [] };
+const save = () => {
+  result.seconds = Math.round((Date.now() - t0) / 1000);
+  fs.writeFileSync(outFile + '.tmp', JSON.stringify(result));
+  fs.renameSync(outFile + '.tmp', outFile);
+  console.log(`${result.sites.length} sites in ${result.seconds} s -> ${outFile}`);
+};
+// no full wake by 12:00: every site is skipped, nothing is read (never half the list)
+const skipAll = async br => {
+  if (br) await br.close().catch(() => {});
+  result.sites = sites.map(s => ({ board: s.board, url: s.url, companies: s.companies || [], status: 'skipped', note: 'skipped: asleep on battery', postings: [], ats_seen: [], ms: 0, pages: 0 }));
+  result.skipped = 'asleep on battery';
+  result.power = powerState(true);
+  save();
+  process.exit(0);
+};
+if (!(await awake('before the first site'))) await skipAll(null);
 const browser = sites.length ? await chromium.launch({ headless: true }) : null;
 for (const s of sites) {
+  if (!(await awake('before ' + s.board))) await skipAll(browser);
   const st = { board: s.board, url: s.url, companies: s.companies || [], status: 'ok', note: '', postings: [], ats_seen: [], ms: 0, pages: 0 };
   const t1 = Date.now();
   if ((Date.now() - t0) / 1000 > TOTAL_S) { st.status = 'late'; st.note = `not read: the reader's ${TOTAL_S} s were used up`; result.sites.push(st); continue; }
@@ -212,18 +238,28 @@ for (const s of sites) {
 }
 if (browser) await browser.close();
 // power state at the start of the morning (pmset), so a slow morning on battery or after a dark wake shows in the daily review
-result.power = powerState();
+result.power = powerState(true);
 console.log(`power: ${result.power.source}${result.power.dark_wake ? ', last wake was a dark wake' : ''} (${result.power.last_wake || 'no wake logged'})`);
-result.seconds = Math.round((Date.now() - t0) / 1000);
-fs.writeFileSync(outFile + '.tmp', JSON.stringify(result));
-fs.renameSync(outFile + '.tmp', outFile);
-console.log(`${result.sites.length} sites in ${result.seconds} s -> ${outFile}`);
+save();
 
-function powerState() {
-  const run = args => { try { return execFileSync('/usr/bin/pmset', args, { encoding: 'utf8', timeout: 15000, maxBuffer: 64 << 20 }); } catch (e) { return ''; } };
-  const batt = run(['-g', 'batt']);
+function powerState(record = false) {
+  // tests: BROWSER_READER_FAKE_POWER is a JSON file holding a list of states, one used per check (the last one repeats)
+  const fake = process.env.BROWSER_READER_FAKE_POWER;
+  if (fake) {
+    const list = JSON.parse(fs.readFileSync(fake, 'utf8')); const w = list.length > 1 ? list.shift() : list[0];
+    fs.writeFileSync(fake, JSON.stringify(list));
+    return { ...w, asleep: w.source === 'on battery' && (w.full_wake === false || (w.full_wake == null && (w.dark_wake || !w.last_wake))), why: w.full_wake === false ? 'no graphics: a dark wake' : 'fake' };
+  }
+  const run = (cmd, args) => { try { return execFileSync(cmd, args, { encoding: 'utf8', timeout: 15000, maxBuffer: 64 << 20 }); } catch (e) { return ''; } };
+  const batt = run('/usr/bin/pmset', ['-g', 'batt']);
   const source = /Battery Power/.test(batt) ? 'on battery' : /AC Power/.test(batt) ? 'on mains power' : 'power unknown';
-  const wakes = run(['-g', 'log']).split('\n').filter(l => /\s(DarkWake|Wake)\s+(DarkWake from|Wake from)/.test(l));
+  const capM = run('/usr/sbin/ioreg', ['-n', 'IOPMrootDomain', '-r', '-d', '1']).match(/"System Capabilities" = (\d+)/);
+  const caps = capM ? Number(capM[1]) : null, full_wake = caps == null ? null : (caps & 2) !== 0;
+  // the pmset log only when ioreg gives nothing, or for the morning's record (it is large: about 7 s)
+  const wakes = (caps == null || record ? run('/usr/bin/pmset', ['-g', 'log']) : '').split('\n').filter(l => /\s(DarkWake|Wake)\s+(DarkWake from|Wake from)/.test(l));
   const last = (wakes[wakes.length - 1] || '').replace(/\s+/g, ' ').trim();
-  return { source, battery: (batt.match(/(\d+)%/) || [])[1] ? Number(batt.match(/(\d+)%/)[1]) : null, dark_wake: /\bDarkWake\b/.test(last.split(' ').slice(3, 4).join(' ')), last_wake: last.slice(0, 140) };
+  const dark_wake = /\bDarkWake\b/.test(last.split(' ').slice(3, 4).join(' '));
+  const asleep = source === 'on battery' && (full_wake === false || (full_wake == null && (dark_wake || !last)));   // a missing log line counts only when ioreg gave nothing
+  return { source, battery: (batt.match(/(\d+)%/) || [])[1] ? Number(batt.match(/(\d+)%/)[1]) : null, capabilities: caps, full_wake, dark_wake, asleep,
+    why: full_wake === false ? `System Capabilities ${caps}: no graphics, a dark wake` : full_wake ? 'full wake' : !last ? 'no wake logged' : 'last wake was a dark wake', last_wake: last.slice(0, 140) };
 }

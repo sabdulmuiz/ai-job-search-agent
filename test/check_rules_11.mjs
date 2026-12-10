@@ -20,7 +20,7 @@ const node = (f, nodes, input = [{}]) => new Function('$input', '$', 'Buffer', r
 // ---- config ----
 ok(C.caps.daily_company_cap === 20 && C.daily_picks.target === 15 && C.daily_picks.tailor_top_n === 10 && C.daily_picks.company_limit.max === 2 && C.daily_picks.company_limit.days === 30,
   'C1/C2/C9: cap 20, target 15, tailor_top_n 10, company limit 2 in 30 days');
-ok(C.llm.daily_budget.company_reserve === 30000 && C.backlog_run.until === '2026-12-09', 'C1: company reserve 30K under stop_scoring_at; G: backlog runs until 9 Dec');
+ok(C.llm.daily_budget.company_reserve === 30000 && C.backlog_run.until === '2026-12-16', 'C1: company reserve 30K under stop_scoring_at; G: backlog runs until 16 Dec (one more week, 10 Dec)');
 
 // ---- B: focus helpers ----
 const h0 = H({});

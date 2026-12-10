@@ -1,0 +1,12 @@
+[
+ {
+  "method": "GET",
+  "url": "https://jobs.dayforcehcm.com/en-US/wrenfield/CANDIDATEPORTAL",
+  "response": "(list read by the browser run)"
+ },
+ {
+  "method": "GET",
+  "url": "https://jobs.dayforcehcm.com/en-US/wrenfield/CANDIDATEPORTAL/jobs/2650",
+  "response": "<!DOCTYPE html><html><head><title>Commercial Analyst | Dayforce Jobs</title></head><body><div id=\"__next\"></div><script id=\"__NEXT_DATA__\" type=\"application/json\">{\"props\": {\"pageProps\": {\"dehydratedState\": {\"mutations\": [], \"queries\": [{\"queryKey\": [\"site-info\", {\"clientNamespace\": \"wrenfield\", \"careerSiteXRefCode\": \"CANDIDATEPORTAL\"}], \"state\": {\"data\": {\"clientNamespace\": \"wrenfield\"}}}, {\"queryKey\": [\"jobs\", {\"clientNamespace\": \"wrenfield\", \"jobBoardId\": 1, \"language\": \"en-US\"}, {\"id\": \"2650\"}], \"state\": {\"data\": {\"jobPostingId\": \"2650\", \"jobReqId\": \"421\", \"jobTitle\": \"Commercial Analyst\", \"postingStartTimestampUTC\": \"2026-11-11T05:00:00+00:00\", \"postingExpiryTimestampUTC\": \"2026-12-10T04:59:00+00:00\", \"isEvergreen\": false, \"isInternal\": false, \"isoCurrencyRegion\": \"GBP\", \"jobPostingContent\": {\"jobDescriptionHeader\": \"\", \"jobDescription\": \"<div><p>Lead revenue reporting, pipeline analysis and CRM data quality for the commercial team. Requirements: 2+ years in revenue operations or business analysis, SQL, Salesforce or HubSpot, and clear written English. You will work with finance and marketing on forecasts, dashboards and planning across the region.</p></div>\"}, \"hasVirtualLocation\": false, \"postingLocations\": [{\"formattedAddress\": \"Bath, UK\", \"locationId\": 2, \"locationType\": 2, \"isoCountryCode\": \"GB\"}]}}}]}}}, \"page\": \"/[clientNamespace]/[careerSiteXRefCode]/jobs/[jobPostingId]\"}</script></body></html>"
+ }
+]

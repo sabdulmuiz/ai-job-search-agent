@@ -8,7 +8,7 @@ DIR="$HOME/.job-search-agent"
 LOG="$HOME/Library/Logs/job-search-agent-backlog.log"
 URL="${JOB_AGENT_URL:-http://localhost:5678/webhook/job-agent-run}"
 LABEL="com.jobsearchagent.backlog"
-UNTIL="${JOB_AGENT_BACKLOG_UNTIL:-2026-12-09}"
+UNTIL="${JOB_AGENT_BACKLOG_UNTIL:-2026-12-16}"   # one more week
 log() { echo "$(date '+%Y-%m-%d %H:%M:%S') $*" >> "$LOG"; }
 remove_self() { log "removing the evening backlog job: $1"; rm -f "$HOME/Library/LaunchAgents/$LABEL.plist"; launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null; exit 0; }
 
@@ -19,7 +19,13 @@ HM=$((10#$(date +%H%M)))
 [ "$HM" -lt 2000 ] && exit 0                                    # launchd may start it at login or on wake: evenings only
 [ -r "$DIR/token" ] || { log "no token file"; exit 0; }
 on_batt() { /usr/bin/pmset -g batt 2>/dev/null | grep -q "Battery Power"; }
-dark_wake() { /usr/bin/pmset -g log 2>/dev/null | grep -E "[[:space:]](DarkWake|Wake)[[:space:]]+(DarkWake from|Wake from)" | tail -1 | grep -q "DarkWake from"; }
+# asleep = no graphics in IOPMrootDomain's System Capabilities right now (a dark wake); the pmset log's last wake only
+# when ioreg gives nothing. On 10 Dec the log's last wake was a full one from the night before while the Mac slept on battery.
+dark_wake() {
+  local c; c=$(/usr/sbin/ioreg -n IOPMrootDomain -r -d 1 2>/dev/null | sed -n 's/.*"System Capabilities" = \([0-9]*\).*/\1/p' | head -1)
+  if [ -n "${JOB_AGENT_FAKE_CAPS:-}" ]; then c="$JOB_AGENT_FAKE_CAPS"; fi
+  if [ -n "$c" ]; then [ $((c & 2)) -eq 0 ]; return; fi
+  /usr/bin/pmset -g log 2>/dev/null | grep -E "[[:space:]](DarkWake|Wake)[[:space:]]+(DarkWake from|Wake from)" | tail -1 | grep -q "DarkWake from"; }
 if on_batt && dark_wake; then log "not started: on battery after a dark wake"; exit 0; fi
 POWER=mains; on_batt && POWER=battery
 /usr/bin/caffeinate -i -s -t 3600 &

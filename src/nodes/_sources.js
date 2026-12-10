@@ -4,7 +4,22 @@
 //   date_trusted, poster, salary, notes }. Code decides everything: tracks, markets, dates and duplicates.
 const SRC = CFG.sources || {};
 const SRC_LABELS = { li_alert: 'LinkedIn alert', indeed_alert: 'Indeed alert', gulftalent_alert: 'GulfTalent alert', naukrigulf_alert: 'Naukrigulf alert',
-  bayt_alert: 'Bayt alert', apify_li: 'Apify LinkedIn', apify_indeed: 'Apify Indeed', jsearch: 'JSearch', li_search: 'LinkedIn search' };
+  bayt_alert: 'Bayt alert', apify_li: 'Apify LinkedIn', apify_indeed: 'Apify Indeed', jsearch: 'JSearch', li_search: 'LinkedIn search', career_sites: 'Career sites (trial)' };
+// one item of alfalfa's Career Site Jobs Scraper -> a source candidate (null without a title, company or link)
+const srcCareerSite = x => {
+  const link = srcCleanLink(clean(x.url || x.apply_url || ''));
+  const company = clean(x.organization || '') || clean(x.domain_derived || '').replace(/^www\./, '').split('.')[0];
+  const title = clean(x.title || '');
+  if (!link || !title || !company) return null;
+  const loc = [].concat(x.locations_normalized || x.locations || []).map(l => typeof l === 'string' ? l : clean(l && (l.name || l.address || ''))).filter(Boolean).join('; ');
+  const posted = srcMs(x.date_posted);
+  const remote = lc(x.work_arrangement || '') === 'remote' || /TELECOMMUTE/i.test(x.location_type || '');
+  const sal = clean(x.salary_text || '') || (x.salary && x.salary.value ? clean([x.salary.currency, x.salary.value.minValue, x.salary.value.maxValue && '- ' + x.salary.value.maxValue, x.salary.value.unitText && 'per ' + lc(x.salary.value.unitText)].filter(Boolean).join(' ')) : '');
+  return { source: 'career_sites', link, company_link: link, title, company, location: loc, ...srcMarket(loc, remote),
+    description: clean(x.description_text || stripHtml(x.description_html || '')).slice(0, 6000),
+    date_ms: posted, date_source: posted != null ? `career site ${clean(x.source || '')} date_posted (Apify career-site trial${x.date_posted_approximate ? ', approximate' : ''})` : 'none',
+    date_trusted: posted != null && !x.date_posted_approximate, salary: sal, cs_source: clean(x.source || '') };
+};
 const srcEnt = s => String(s || '').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;|&#x27;/g, "'").replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
 // One rule for every reader (alert senders, Apify, Indeed, JSearch, the LinkedIn search): with a Market Focus set, a source
 // runs only when the focus is one of its markets (an empty list = every market). A mixed source still runs; its roles

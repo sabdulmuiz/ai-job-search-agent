@@ -1,6 +1,6 @@
 // UK SPONSOR CHECK, Companies House step 2: the company each search found.
 //  - status: the result with the register name in full (Ltd = Limited, U.K. = UK, punctuation ignored); else the one company whose
-//    name matches without Ltd, UK, Group and the like. Two such companies ("Wrenfield Data Partners UK Ltd", "Wrenfield Data Partners Limited") = a miss
+//    name matches without Ltd, UK, Group and the like. Two such companies ("Granite Arc Partners UK Ltd", "Granite Arc Partners Limited") = a miss
 //  - brand: a result that is also a licensed register name containing the brand; only when exactly one fits
 // One item per search (a miss has no number), so step 3 and the finish keep the same order.
 //@helpers

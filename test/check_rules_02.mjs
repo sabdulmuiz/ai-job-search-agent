@@ -125,7 +125,7 @@ ok(!H.agencyWhy('Fable Consulting', 'Business Analyst', "We help our clients gro
 // ---- 7. contact titles ----
 {
   const w = (h, t = 'Business Analyst', tr = 'BA') => H.contactTeamWhy(h, t, tr);
-  ok(/not a hiring contact/.test(w('Naina R - Senior Sales Associate Marlow Robotics')) && /not a hiring contact/.test(w('Boutique Manager at Fable')), 'retail floor and store titles are never a contact');
+  ok(/not a hiring contact/.test(w('Naina R - Senior Sales Associate Hollowell Foods')) && /not a hiring contact/.test(w('Boutique Manager at Fable')), 'retail floor and store titles are never a contact');
   ok(/names no function/.test(w('Priya Lindqvist - Director - Fable')) && !w('Priya Lindqvist - Director, Data Analytics - Fable'), 'a bare "Director" needs a function word that matches the role');
   ok(!w('Fatima Q - Senior HCM Specialist - Fable') && H.CONTACT_HR.test('Senior HCM Specialist') && !w('Juri G - Head of Data at Fable') && /not the role's team/.test(w('Lee K - Marketing Manager - Fable')),
     'HR and HCM titles pass as recruiter-type; "Head of Data" fits a BA role; marketing does not');

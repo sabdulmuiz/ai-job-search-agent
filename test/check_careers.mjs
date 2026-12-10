@@ -26,7 +26,7 @@ const server = recs => { const asked = []; const raw = async o => {
 }; raw.asked = asked; return raw; };
 // the job page read is the one whose page was saved
 const run = async (file, site) => { const recs = fixture(file), raw = server(recs); const get = H.careersGet(raw);
-  const saved = p => recs.slice(1).some(x => [p.page_url, p.path, '/' + p.id, 'Id=%22' + p.id, 'job=' + p.id + '&', '-' + p.id + '/'].filter(Boolean).some(k => x.url.includes(k)));
+  const saved = p => recs.slice(1).some(x => [p.page_url, p.path, p.url, '/' + p.id, 'Id=%22' + p.id, 'job=' + p.id + '&', '-' + p.id + '/'].filter(Boolean).some(k => x.url.includes(k)));
   const res = await H.readCareers(site, get, { want: saved, max_details: 1 }); res.asked = raw.asked; return res; };
 const shape = p => p.id && p.title && /^https:\/\//.test(p.url) && typeof p.location === 'string' && 'posted_ms' in p && p.date_source && typeof p.date_trusted === 'boolean';
 const day = ms => ms == null ? '-' : new Date(ms).toISOString().slice(0, 10);
@@ -74,7 +74,21 @@ const cases = [
   ['taleo', { platform: 'taleo', board: 'careers.oakmere.example|ext' }, r => r.postings.length === 2 && r.postings.every(p => p.date_source === 'taleo.posted (list)')
       && r.postings.some(p => p.detail_read && day(p.posted_ms) === '2026-11-13' && /United Arab Emirates, Dubai/.test(p.location) && /revenue reporting/.test(p.description) && !/!\*!/.test(p.description))],
   ['talentera', { platform: 'talentera', board: 'careers.reedvale.example' }, r => r.postings.length === 2 && r.postings.some(p => p.detail_read && p.title === 'Business Analyst' && /schema\.org/.test(p.date_source) && p.description.length > 100)],
-  ['radancy', { platform: 'radancy', board: 'careers.wrenaudit.example' }, r => r.postings.length >= 1 && r.postings.some(p => p.detail_read && p.title && /schema\.org/.test(p.date_source) && p.description.length > 100)]
+  ['radancy', { platform: 'radancy', board: 'careers.wrenaudit.example' }, r => r.postings.length >= 1 && r.postings.some(p => p.detail_read && p.title && /schema\.org/.test(p.date_source) && p.description.length > 100)],
+  // six more systems (real structure, made-up names)
+  ['ukg', { platform: 'ukg', board: 'recruiting.ultipro.com/MOO1001MOOR/1a2b3c4d-1111-4222-8333-123456789abc' }, r => r.postings.length === 2 && r.postings.every(p => p.date_source === 'ukg.PostedDate' && p.posted_ms)
+      && r.postings.some(p => p.detail_read && p.title === 'Revenue Operations Analyst' && /London, United Kingdom/.test(p.location) && /revenue reporting/.test(p.description) && day(p.posted_ms) === '2026-11-12')
+      && r.postings.every(p => /\/JobBoard\/1a2b3c4d-[0-9a-f-]+\/OpportunityDetail\?opportunityId=/.test(p.url))],
+  ['adp', { platform: 'adp', board: '0f1e2d3c-aaaa-4bbb-8ccc-1234567890ab' }, r => r.postings.length === 2 && r.postings.every(p => p.date_source === 'adp.PostingDate')
+      && r.postings.some(p => p.detail_read && p.title === 'Business Analyst' && /Dubai, AE/.test(p.location) && day(p.posted_ms) === '2026-11-11' && p.description.length > 100)
+      && r.postings.every(p => /recruitment\.html\?cid=0f1e2d3c-[^&]+&ccId=19000101_000001&jobId=/.test(p.url))],
+  ['paylocity', { platform: 'paylocity', board: '7c8d9e0f-bbbb-4ccc-8ddd-abcdef012345' }, r => r.postings.length === 2 && !r.postings.some(p => /Internal/.test(p.title))
+      && r.postings.some(p => p.detail_read && p.title === 'Sales Operations Analyst' && /Manchester/.test(p.location) && p.description.length > 100 && day(p.posted_ms) === '2026-11-12' && /38000/.test(String(p.salary || '')))],
+  ['rippling', { platform: 'rippling', board: 'larkspur-analytics' }, r => r.postings.length === 2 && r.postings.some(p => p.detail_read && p.title === 'GTM Analyst' && /London, UK, United Kingdom; Dublin, Ireland/.test(p.location)
+      && p.date_source === 'rippling.createdOn' && day(p.posted_ms) === '2026-11-11' && /revenue reporting/.test(p.description)) && r.postings.some(p => p.remote)],
+  ['gem', { platform: 'gem', board: 'quayline' }, r => r.postings.length === 2 && r.postings.every(p => /^gem\./.test(p.date_source) && p.has_detail && /^https:\/\/jobs\.gem\.com\/quayline\//.test(p.url))
+      && r.postings.some(p => p.title === 'Revenue Operations Associate' && day(p.posted_ms) === '2026-11-10' && /London, United Kingdom/.test(p.location) && p.description.length > 100)
+      && r.postings.some(p => p.remote && p.employment_type === 'contract')]
 ];
 for (const [file, site, check] of cases) {
   const r = await run(file, site);
@@ -104,8 +118,34 @@ for (const [file, site, check] of cases) {
   await get('https://harbour.wd5.myworkdayjobs.com/wday/cxs/x'); C.careers_sites.proxy = '';
   ok(seen === 'http://127.0.0.1:8787/cs/harbour.wd5.myworkdayjobs.com/wday/cxs/x', 'the test proxy keeps host and path'); }
 
+// Dayforce: its list from today's browser run (its own search answers direct requests with 403), the job page read here
+{ const BJ = { browser: { written_at: new Date(NOW).toISOString(), sites: [{ board: 'jobs.dayforcehcm.com/en-US/wrenfield/CANDIDATEPORTAL', status: 'ok', note: '2 job links', postings: [
+    { id: 'x1', title: 'Commercial Analyst Req# 421', url: 'https://jobs.dayforcehcm.com/en-US/wrenfield/CANDIDATEPORTAL/jobs/2650', location: '', posted_ms: null, description: '' },
+    { id: 'x2', title: 'Night Porter Req# 430', url: 'https://jobs.dayforcehcm.com/en-US/wrenfield/CANDIDATEPORTAL/jobs/2655', location: '', posted_ms: null, description: '' }] }] } };
+  const HD = new Function('$', read('_helpers.js') + '\n' + read('_careers.js') + '\nreturn { readCareers, careersGet, careersSiteOf };')(n => one(n === 'Config' ? C : n === 'Browser Jobs' ? BJ : {}));
+  const recs = fixture('dayforce'), raw = server(recs), get = HD.careersGet(raw);
+  const r = await HD.readCareers({ platform: 'dayforce', board: 'wrenfield/CANDIDATEPORTAL' }, get, { want: p => p.id === '2650', max_details: 1 });
+  const d = r.postings.find(p => p.detail_read);
+  ok(r.status === 'ok' && r.postings.length === 2 && r.postings.every(p => !/Req#/.test(p.title)) && d && d.id === '2650' && d.date_source === 'dayforce.postingStartTimestampUTC'
+    && day(d.posted_ms) === '2026-11-11' && /Bath, UK, GB/.test(d.location) && d.description.length > 100 && d.valid_through && raw.asked.length === 1,
+    `dayforce: the list from the browser run, one job page read (${r.note}; ${d && d.title}, ${d && d.location})`);
+  ok(HD.careersSiteOf('Dayforce', 'wrenfield/CANDIDATEPORTAL', '').platform === 'dayforce' && HD.careersSiteOf('UltiPro', 'recruiting.ultipro.com/A/b', '').platform === 'ukg'
+    && HD.careersSiteOf('ADP', 'x', '').platform === 'adp' && HD.careersSiteOf('Paylocity', 'x', '').platform === 'paylocity' && HD.careersSiteOf('Rippling', 'x', '').platform === 'rippling'
+    && HD.careersSiteOf('Gem', 'x', '').platform === 'gem', 'the column labels Dayforce, UltiPro / UKG Pro, ADP, Paylocity, Rippling and Gem map to their readers');
+  const seen = new Function('$', '$input', 'Buffer', read('board_seen_file.js').replace('//@helpers', read('_helpers.js')))(n => ({ 'Config': one({ ...C, dry_run: false, sponsor_check: { files_dir: '/tmp/agent' } }),
+    'Build Board Checks': one({ careers_sites: [{ ats: 'dayforce', slug: 'wrenfield/CANDIDATEPORTAL', companies: ['Wrenfield'] }] }) })[n] || one({}), one({}), Buffer);
+  const bs = seen.find(x => /browser_sites/.test(x.json.path)); const list = bs ? JSON.parse(Buffer.from(bs.binary.data.data, 'base64').toString()) : [];
+  ok(list.some(x => x.url === 'https://jobs.dayforcehcm.com/en-US/wrenfield/CANDIDATEPORTAL'), 'Board Seen File puts Dayforce lists in browser_sites.json for the browser run');
+}
 // detector: the platform and board from a link or a saved page
 const det = (u, h) => { const d = H.careersPlatform(u, h || ''); return d ? `${d.platform}|${d.board}` : ''; };
+ok(det('https://recruiting.ultipro.com/MOO1001MOOR/JobBoard/1a2b3c4d-1111-4222-8333-123456789abc/OpportunityDetail?opportunityId=5e6f') === 'ukg|recruiting.ultipro.com/MOO1001MOOR/1a2b3c4d-1111-4222-8333-123456789abc'
+  && det('https://workforcenow.adp.com/mascsr/default/mdf/recruitment/recruitment.html?cid=0f1e2d3c-aaaa-4bbb-8ccc-1234567890ab&ccId=19000101_000001&lang=en_US') === 'adp|0f1e2d3c-aaaa-4bbb-8ccc-1234567890ab'
+  && det('https://workforcenow.cloud.adp.com/mascsr/default/mdf/recruitment/recruitment.html?cid=0f1e2d3c-aaaa-4bbb-8ccc-1234567890ab') === 'adp|workforcenow.cloud.adp.com|0f1e2d3c-aaaa-4bbb-8ccc-1234567890ab'
+  && det('https://jobs.dayforcehcm.com/en-US/wrenfield/CANDIDATEPORTAL/jobs/2650') === 'dayforce|wrenfield/CANDIDATEPORTAL'
+  && det('https://recruiting.paylocity.com/recruiting/jobs/All/7c8d9e0f-bbbb-4ccc-8ddd-abcdef012345/Thornbury-Supply') === 'paylocity|7c8d9e0f-bbbb-4ccc-8ddd-abcdef012345'
+  && det('https://ats.rippling.com/larkspur-analytics/jobs/84d388b6') === 'rippling|larkspur-analytics' && det('https://ats.rippling.com/api/v2/board/x/jobs') !== 'rippling|api'
+  && det('https://jobs.gem.com/quayline/am9icG9zdDox') === 'gem|quayline', 'detector: UKG Pro, ADP (and its cloud host), Dayforce, Paylocity, Rippling and Gem from their links');
 ok(det('https://harbour.wd5.myworkdayjobs.com/en-US/Harbour_Careers/job/x') === 'workday|harbour.wd5/Harbour_Careers', 'detector: a Workday link');
 ok(det('https://abcd.fa.em2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1001/jobs') === 'oracle|abcd.fa.em2.oraclecloud.com|CX_1001', 'detector: an Oracle link');
 ok(det('https://career2.successfactors.eu/career?company=larkmutual&site=x') === 'successfactors|career2.successfactors.eu|larkmutual', 'detector: a SuccessFactors classic link');

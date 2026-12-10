@@ -116,7 +116,7 @@ const inboxMatch0 = (msg, ctx) => {
     const out = ctx.contacts.get(addr);
     return { ...base, type: 'reply', company: clean(out[0].get('Company')), out, pid: clean(out[0].get('Linked Pipeline ID')) };
   }
-  const ea = coName(easyApplyCompany(msg));   // "Ashgrove Mobility | <second name>" -> "Ashgrove Mobility"
+  const ea = coName(easyApplyCompany(msg));   // "Silverbirch Cloud | <second name>" -> "Silverbirch Cloud"
   const lu = ea ? {} : liUpdate(msg);
   const type = ea ? 'confirmation' : inboxType(`${subject}. ${body}`, subject);
   if (!type) return { ...base, why: 'not a status email' };

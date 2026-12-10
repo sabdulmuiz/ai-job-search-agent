@@ -288,7 +288,7 @@ ok(/language: Arabic required \("Fluent Arabic is required for this role"\)/.tes
 // --- model slots and fallback
 ok(/parse failed \(groq/.test(reason('Oasis Ops', 'scoring')) && !/gemini/.test(reason('Oasis Ops', 'scoring')), 'invalid JSON from Groq: held as parse failed; Gemini is not used for scoring (C3)');
 ok(/score: openai\/gpt-oss-120b \(groq\).*draft: gemini/.test(by('Mirage Data')['Agent Version']), 'Groq 429 retried on Groq and scored; Groq bad draft -> Gemini drafted (C3: Gemini for drafts only); Agent Version shows both');
-ok(/^score-v48\/outreach-v2[3-9]; score: openai\/gpt-oss-120b \(groq\); draft: openai\/gpt-oss-120b \(groq\)/.test(by('Falcon Analytics')['Agent Version']), 'default (B5): Groq scores and drafts, Gemini is the fallback; prompt versions recorded');
+ok(/^score-v49\/outreach-v2[3-9]; score: openai\/gpt-oss-120b \(groq\); draft: openai\/gpt-oss-120b \(groq\)/.test(by('Falcon Analytics')['Agent Version']), 'default (B5): Groq scores and drafts, Gemini is the fallback; prompt versions recorded');
 ok(run.llm_calls === llmRuns && run.llm_fallbacks === 1, `LLM calls counted (${run.llm_calls}, ${run.llm_fallbacks} fallbacks)`);
 // --- your Job Links and the Pipeline check
 ok(run.job_links_in === 8 && run.job_links_already_handled === 1, `Job Links: ${run.job_links_in} in, ${run.job_links_already_handled} already in Pipeline`);

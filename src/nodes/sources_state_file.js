@@ -17,4 +17,7 @@ if (!CFG.dry_run) {
     .filter(w => { const k = keyOf(w); if (!k || seen.has(k)) return false; seen.add(k); return true; })
     .slice(0, (CFG.sources || {}).waiting_max || 300);
 }
-return [{ json: { path: dir + '/sources_state.json' }, binary: { data: { data: Buffer.from(JSON.stringify(state)).toString('base64'), mimeType: 'application/json', fileName: 'sources_state.json' } } }];
+const out = [{ json: { path: dir + '/sources_state.json' }, binary: { data: { data: Buffer.from(JSON.stringify(state)).toString('base64'), mimeType: 'application/json', fileName: 'sources_state.json' } } }];
+// the career-site trial's log, one JSON line per read (private/career_sites_trial_report.mjs reads it)
+if (D.career_log) out.push({ json: { path: dir + '/career_sites_trial.jsonl', append: true }, binary: { data: { data: Buffer.from(JSON.stringify({ ...D.career_log, run: CFG.run_id }) + '\n').toString('base64'), mimeType: 'text/plain', fileName: 'career_sites_trial.jsonl' } } });
+return out;

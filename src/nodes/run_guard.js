@@ -28,15 +28,17 @@ const PAGES = {
   pause_past: 'Not paused: that date has already come. Pick a later date.',
   ctlread: 'Not paused: the control table on the Dashboard could not be read.',
   backlog_off: 'Not started: the evening backlog run is over (its 7 days ended or the backlog is cleared).',
-  runsread: 'Not started: the Runs table could not be read in time (the Mac may have been asleep). Press Run on the Dashboard; otherwise the next run is tomorrow at 07:43.'
+  runsread: 'Not started: the Runs table could not be read in time (the Mac may have been asleep). Press Run on the Dashboard; otherwise the next run is tomorrow at 07:43.',
+  asleep: 'Not started: the Mac is asleep on battery. Plug it in; the catch-up starts the run once the Mac fully wakes (until 12:00), or press Run on the Dashboard.',
+  slowgraph: 'Not started: the workbook (Microsoft Graph) answered too slowly. Press Run on the Dashboard; otherwise the catch-up tries again when the Mac next wakes.'
 };
 let untilText = '';
 const page = key => `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Job search agent</title></head>` +
   `<body style="font-family:-apple-system,Segoe UI,sans-serif;max-width:32rem;margin:3rem auto;padding:0 1rem;line-height:1.5"><p>${PAGES[key].replace('{until}', untilText)}</p></body></html>`;
-let control_write = null, control_hold = '', paused_row = false, light = '', stopped_row = false, market_focus = '', market_focus_raw = '', apps_target = 0;
+let control_write = null, control_hold = '', paused_row = false, light = '', stopped_row = false, no_graph = false, stop_email = false, market_focus = '', market_focus_raw = '', apps_target = 0;
 const out = (go, key, why, status) => [{ json: { go, guard: key, why, trigger: trig, via_link: viaLink,
   status: status || (go ? 200 : key === 'token' ? 403 : key === 'pause_date' ? 400 : 409), page: page(key), message: PAGES[key].replace('{until}', untilText),
-  control: ctl, control_write, control_hold, paused_row, light, stopped_row, market_focus, market_focus_raw, apps_target } }];
+  control: ctl, control_write, control_hold, paused_row, light, stopped_row, no_graph, stop_email, market_focus, market_focus_raw, apps_target } }];
 let ctl = null;
 // Market focus and Daily applications target come from the control table (read below); the Run link's
 // &market= gives one run its own focus (B4) without changing the Dashboard. An editor (dry) run uses the table's values too.
@@ -56,6 +58,29 @@ if (trig === 'editor' || CFG.dry_run) return out(true, 'started', 'editor run');
 if (viaLink) {
   const want = lc((CFG.run_link || {}).token_sha256 || '');
   if (!want || !CFG.link_token || sha256(CFG.link_token) !== want) return out(false, 'token', 'link token missing or wrong');
+}
+
+// asleep on battery, or Graph too slow by the wall clock (a node's timer pauses while the Mac sleeps). The schedule,
+// the catch-up and the backlog run stop here with no more Graph calls: the Runs row ("battery / asleep" or "slow Graph", with the
+// minutes lost) is kept in pending_runs.jsonl for the next run (no_graph), and the usual failure email names the reason (stop_email).
+// A scheduled run that starts asleep hands over to the catch-up (it waits for a full wake until 12:00): no email then.
+if (trig !== 'button' && trig !== 'pause') {
+  const PW = (() => { try { return $('Power State').first().json.power || {}; } catch (e) { return {}; } })();
+  const WL = (CFG.run_guard || {}).wall_limits_min || {};
+  const mins = CFG.started_ms ? Math.max(0, Math.round((Date.now() - Number(CFG.started_ms)) / 60000)) : 0;
+  const label = PW.source === 'on battery' ? 'battery / asleep' : 'slow Graph';
+  const pct = PW.battery != null ? `, ${PW.battery}%` : '';
+  const stopNow = (key, why, email) => { stopped_row = true; no_graph = true; stop_email = !!email && trig !== 'backlog'; return out(false, key, why); };
+  if (PW.asleep) {
+    if (PW.gave_up) return stopNow('asleep', `battery / asleep: the Mac never fully woke by 12:00 (on battery${pct}); no run today, ${mins} min lost.`, true);
+    if (trig === 'schedule') return stopNow('asleep', `battery / asleep: the Mac was on battery without a full wake at 07:43${pct}; the catch-up starts the run once it fully wakes (until 12:00).`, false);
+    return stopNow('asleep', `battery / asleep: the Mac was on battery without a full wake${pct}; ${trig} run not started.`, false);
+  }
+  const rr0 = (() => { try { return $('Read Runs').first().json || {}; } catch (e) { return {}; } })();
+  if (rr0.slow) return stopNow(label === 'slow Graph' ? 'slowgraph' : 'asleep', `${label}: Read Runs (Graph) was still going ${rr0.minutes} min after the start (limit ${WL.read_runs} min); ${rr0.minutes} min lost (${PW.source || 'power unknown'}${pct}).`, true);
+  const ctlRan = (() => { try { $('Read Control').first(); return true; } catch (e) { return false; } })();
+  if (ctlRan && WL.read_control && mins > Number(WL.read_control))
+    return stopNow(label === 'slow Graph' ? 'slowgraph' : 'asleep', `${label}: Read Control was still going ${mins} min after the start (limit ${WL.read_control} min); ${mins} min lost (${PW.source || 'power unknown'}${pct}).`, true);
 }
 
 // control table: the Graph reply for the table's range (header row, then the one row)
@@ -99,7 +124,8 @@ const api = (() => { try { return $('n8n API: Running Runs').first().json || {};
 const me = Number($execution.id);
 if (!Array.isArray(api.data)) {
   if (viaLink) { stopped_row = trig === 'catchup'; return out(false, 'noapi', 'n8n API not reachable: ' + String((api.error && (api.error.message || api.error)) || 'no reply').slice(0, 120)); }
-} else if (api.data.some(e => String(e.id) !== String($execution.id) && (!Number.isFinite(me) || Number(e.id) < me))) {
+// an error-mail execution (mode "error") is not a run: a stopped run's failure email never blocks the catch-up
+} else if (api.data.some(e => String(e.id) !== String($execution.id) && e.mode !== 'error' && (!Number.isFinite(me) || Number(e.id) < me))) {
   return out(false, 'running', 'another run is going');
 }
 

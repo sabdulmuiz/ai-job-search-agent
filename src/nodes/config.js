@@ -29,7 +29,17 @@ const C = {
   // (private/configure_workflow.mjs fills it). Blank = the link and the catch-up job are refused.
   run_link: { token_sha256: '' },
   run_guard: { runs_timeout_s: 60,
-    light_after_hours: 6 },   // a scheduled or catch-up run starting less than this many hours after a full live run finished is a light run (no alerts, Apify, JSearch, LinkedIn search, discovery, company research or alumni searches; inbox, open check and picks still run). 0 = off   // the Runs table read gives up after this many seconds (3 tries); the run then stops cleanly
+    light_after_hours: 6,
+    // wall-clock limits, in minutes from the run's start (Date.now(), not a node timer: a node's timer pauses while
+    // the Mac sleeps). A scheduled, catch-up or backlog run still in Read Runs (Graph) or Read Control past its limit stops with
+    // no more Graph calls: Runs row "battery / asleep" (on battery) or "slow Graph" (on mains) with the minutes lost, kept in
+    // pending_runs.jsonl for the next run to add, and the usual failure email. The Run button is never stopped this way.
+    wall_limits_min: { read_runs: 5, read_control: 8 },
+    // power_state.json in files_dir, written every minute by tools/catchup/run_awake.sh (pmset -g batt and the
+    // System Capabilities flag: a dark wake has no graphics). A scheduled run that starts on battery without a full wake makes no
+    // Graph call and hands over to the catch-up, which waits for a full wake until 12:00 and then starts it (or stops it, with
+    // that Runs row and the failure email). A file older than power_fresh_min minutes is ignored.
+    power_file: 'power_state.json', power_fresh_min: 10 },   // a scheduled or catch-up run starting less than this many hours after a full live run finished is a light run (no alerts, Apify, JSearch, LinkedIn search, discovery, company research or alumni searches; inbox, open check and picks still run). 0 = off   // the Runs table read gives up after this many seconds (3 tries); the run then stops cleanly
 
   // --- Models. Two provider slots, each with its own n8n credential ("Gemini" and "Groq").
   //     Any OpenAI-compatible endpoint can sit in either slot: change base_url + model and the
@@ -72,7 +82,12 @@ const C = {
     score_desc_chars: 6000,       // characters of each description sent for scoring (responsibilities and requirements: usefulText)
     max_tokens_draft: 1400
   },
-  prompt_versions: { score: 'score-v48', outreach: 'outreach-v24' },  // bump when you edit a prompt or the scoring rules
+  prompt_versions: { score: 'score-v49', outreach: 'outreach-v24' },  // bump when you edit a prompt or the scoring rules
+  // learned examples for the scoring prompt, at most 8 one-line examples from your own decisions (planner
+  // APPLY/SKIP reasons, roles applied to or left, outcomes). Filled privately by private/configure_workflow.mjs from
+  // private/calibration/learned_examples.json, which private/calibrate.mjs refreshes on Sundays only when agreement improves and the
+  // e2e tests pass. `version` (cal-N) is added to the score prompt version. Examples calibrate points; they never change a rule.
+  calibration: { learned_examples: [], version: '', max_examples: 8 },
 
   // --- Caps (bounded daily batches, best candidates first)
   caps: {
@@ -215,7 +230,7 @@ const C = {
       prefer: ['un plus', 'un atout', 'souhaité', 'souhaitable'] }
   },
   // a posting written in one of these languages (its common words outnumber English ones: at least min_hits, and
-  // ratio x the English count) is held as that language required, whatever it says about languages (LOWTHER ANALYTICS, 19 Nov 2026)
+  // ratio x the English count) is held as that language required, whatever it says about languages (KESTREL LABS 2, 19 Nov 2026)
   languages_written: {
     min_hits: 12, ratio: 2,
     english: ['the', 'and', 'you', 'with', 'for', 'our', 'will', 'your', 'are', 'this', 'that', 'have', 'from', 'what', 'who', 'work', 'team', 'about'],
@@ -253,7 +268,7 @@ const C = {
       'Marketo': ['marketo'],
       'Microsoft Dynamics': ['dynamics 365', 'microsoft dynamics', 'dynamics crm']
     },
-    // requirements read as patterns (a sentence that is not nice-to-have). Years of quota sales or selling (Elmstead Insights's
+    // requirements read as patterns (a sentence that is not nice-to-have). Years of quota sales or selling (Cobalt Harbour's
     // "at least 3 years of sales experience with a revenue quota"); sales operations, enablement and analytics years do not count.
     gap_patterns: {
       'quota sales experience': ['\\b\\d+\\s*\\+?\\s*(?:or more\\s+)?years?[\'\u2019]?\\s+(?:of\\s+)?(?:experience\\s+(?:in|of|with)\\s+)?(?:[a-z0-9-]+\\s+){0,3}?(?:sales|selling)\\b(?!\\s*(?:and\\s+marketing\\s+)?(?:operations|ops|enablement|analytics|analysis|support|strategy|engineering|engineer|systems|data|reporting|planning|finance|admin|excellence))',
@@ -377,7 +392,7 @@ const C = {
   //     research only (never researched first, then the oldest overdue), up to daily_company_cap; no alert mail, Apify, JSearch,
   //     LinkedIn search, discovery, top-up, open check, picks, inbox or summary email. Runs row mode "backlog". It stops once
   //     backlog_never is 0 and backlog_overdue is under overdue_below, or after `until`.
-  backlog_run: { until: '2026-12-09', overdue_below: 20 },
+  backlog_run: { until: '2026-12-16', overdue_below: 20 },   // one more week
   backlog_warn_days: 5,           // the summary warns when backlog_never stays above 0 this many runs in a row
   // --- Open check: before picks, each run re-reads the postings of open Pipeline rows: APPLY TODAY rows
   //     first, then rows that could be picked, then other Shortlisted rows, then Applied and later rows; the oldest check first.
@@ -478,6 +493,9 @@ const C = {
   // Outreach sync (4c): Date Sent -> Pipeline Outreach Date (earliest) and Status Outreach Sent; Replied? Yes -> Replied;
   // Outcome "Call booked" -> Screening; other outcomes -> a Notes line. Forward only; closed rows untouched. Writes follow inbox.write
   outreach_sync: { enabled: true },
+  // README numbers (10 Dec 2026): tools/make_public.mjs counts only Pipeline rows in these markets for the README's
+  // "Does it really work?" line and envelope diagram. The README follows the market focus generally.
+  readme: { markets: ['UK'] },
   draft_tiers: ['A'],             // tiers that get an outreach draft (playbook: Tier A = CV + message; add 'B' to draft for both)
 
   // --- Markets: priority order, location words, Serper country code, sponsorship need
@@ -569,6 +587,12 @@ const C = {
     '\\bclient[- ]site\\b', '\\b(?:placed|deployed|seconded)\\s+(?:with|at|to)\\s+(?:a|our|one of our)\\s+(?:\\w+\\s+){0,2}?clients?\\b',
     // "open to relocation within the UK based on client project requirements"
     '\\brelocat\\w*\\b[^.\\n]{0,60}?\\b(?:based on|depending on|according to|in line with)\\s+(?:the\\s+)?clients?(?:[\'\u2019]s?)?\\s+(?:project\\s+)?(?:requirements|needs)\\b'],
+  // consulting firms whose own staff work at their clients ("client-facing", "work with our clients", "client
+  // sites"): never a client placement or "another employer" posting. Company names, compared without punctuation; a name followed by
+  // more words also counts ("EY-Parthenon", "Deloitte LLP", "PwC Middle East"). Add or remove firms here.
+  client_placement_exempt: ['Accenture', 'EY', 'Ernst & Young', 'EY-Parthenon', 'McKinsey', 'BCG', 'Boston Consulting Group', 'Bain', 'Deloitte',
+    'PwC', 'PricewaterhouseCoopers', 'KPMG', 'Oliver Wyman', 'Kearney', 'A.T. Kearney', 'Capgemini', 'IBM', 'IBM Consulting', 'Grant Thornton',
+    'BDO', 'Altman Solon', 'Konrad', 'Strategy&', 'Roland Berger', 'L.E.K. Consulting', 'Simon-Kucher', 'Baringa', 'Cognizant', 'Westbrook Talent Consulting'],
   task_job: {
     enabled: true,
     strong: ['\\bjob\\s+assistance(?:\\s+service)?\\b', '\\bhome[- ]based\\s+(?:\\w+\\s+)?tasks?\\b', '\\bregistration\\s+fees?\\b', '\\bprocessing\\s+fees?\\b',
@@ -741,7 +765,9 @@ const C = {
       'Talent International', 'Xpertise Recruitment', 'Hydrogen Group', 'Nicholson Glover', 'Pure Search', 'Stott and May', 'Burns Sheehan', 'Understanding Recruitment',
       'Akkodis', 'Advanced Resource Managers', 'DSJ Global',
       'eir business talent', 'eir evo talent', 'itContracting', 'HR Ways', 'TALENTMATE', 'Connexus Recruit',
-      'Swisslinx', 'Infinity Quest', 'Wave Visas', 'CFO Insights', 'United Media', 'Private Equity Insights'],   // lead-generation posters (dozens of near-identical ads a run)   // Swisslinx (all regions), Infinity Quest, Wave Visas (immigration go-betweens)
+      'Swisslinx', 'Infinity Quest', 'Wave Visas', 'CFO Insights', 'United Media', 'Private Equity Insights',
+      'E-Solutions', 'Centre People Appointments'],   // IT staffing firms posting for unnamed clients (planner skips)
+        // lead-generation posters (dozens of near-identical ads a run)   // Swisslinx (all regions), Infinity Quest, Wave Visas (immigration go-betweens)
    // TALENTMATE (job board posting for Veremark), Connexus Recruit   // HR Ways (Pakistan); Jumpstart is a graduate marketplace (employer named later)   // eir's IT recruitment arm (ads say "with our client")
     name_words: ['recruitment', 'recruiting', 'recruiters', 'staffing', 'search', 'resourcing', 'headhunting', 'headhunters', 'talent solutions', 'personnel', 'placement', 'placements', 'executive search',
       'immigration', 'visa', 'visas'],   // immigration and visa go-betweens
@@ -1027,7 +1053,15 @@ const C = {
       // company_search $0.80 taken from linkedin_details' unused share (it used
       // $0.09 in the cycle's first 5 days, about $0.55 a month); linkedin_search and indeed unchanged
       // linkedin_details 2.00, company_search 1.50, indeed 2.50; linkedin_search unchanged
-      budgets: { linkedin_search: 2.50, linkedin_details: 2.00, company_search: 1.50, indeed: 2.50 },
+      // the career-site trial's $0.75 a cycle comes out of the Indeed line (2.50 -> 1.75)
+      budgets: { linkedin_search: 2.50, linkedin_details: 2.00, company_search: 1.50, indeed: 1.75, career_sites: 0.75 },
+      // one-week trial of alfalfa's Career Site Jobs Scraper (company career sites on Greenhouse, Lever,
+      // Workday and the like). UK only, whatever the Market Focus; started without waiting on Mon/Wed/Fri morning runs (a full search
+      // takes about 25 minutes) and read on the next run; about $0.25 a run from the free credit, never past max_charge_usd a run, the
+      // career_sites budget or stop_usd. Found By "Career sites (trial)". Each read is logged to career_sites_trial.json in files_dir.
+      career_sites: { enabled: true, actor: 'alfalfa~career-site-jobs-scraper', days: [1, 3, 5], start_until: '2026-12-18', trial_until: '2026-12-19',
+        markets: ['UK'], locations: ['United Kingdom'], posted_within_days: 3, max_jobs: 80, max_charge_usd: 0.30, est_usd_per_run: 0.25, pending_max_days: 3,
+        exclude_keywords: ['senior', 'sr', 'lead', 'head', 'director', 'vp', 'principal', 'staff', 'intern', 'graduate'] },
       // LinkedIn company search (8b, trial): one alfalfa run a day over your "Google only" targets (Careers Platform), the company
       // names as keywords per market, past 24 hours, titles on your tracks; only roles whose company is one of those targets are kept.
       // Its spend is counted from the jobs it returns (est_usd_per_job), so it never comes out of linkedin_search's share.
@@ -1347,5 +1381,6 @@ C.today = $now.toFormat('yyyy-MM-dd');   // in the workflow's time zone
 C.started = $now.toFormat('yyyy-MM-dd HH:mm');   // the run's start time: the Runs row's date carries it
 C.write_workbook_id = C.dry_run ? C.test_workbook_id : C.excel_workbook_id;   // dry runs read your workbook, write the test copy
 C.write_enabled = !!C.write_workbook_id;
+if ((C.calibration || {}).version && (C.calibration.learned_examples || []).length) C.prompt_versions = { ...C.prompt_versions, score: C.prompt_versions.score + '+' + C.calibration.version };
 C.prompt_version = C.prompt_versions.score + '/' + C.prompt_versions.outreach;
 return [{ json: C }];

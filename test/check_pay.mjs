@@ -34,7 +34,7 @@ eq(pay('QAR 18,000'), 'QAR 18,000 per month (period guessed)', 'QAR with no peri
 eq(pay('Rs 150,000 - Rs 200,000 a month'), 'PKR 150,000 to 200,000 per month', 'Indeed Pakistan: Rs');
 eq(pay('PKR 250000'), 'PKR 250,000 per month (period guessed)', 'PKR with no period');
 eq(pay('OMR 1,200 per month'), 'OMR 1,200 per month', 'OMR');
-eq(pay('€3500', 'Netherlands'), '€3,500 per month (period guessed)', 'Netherlands monthly figure with no period (Oakridge Commerce)');
+eq(pay('€3500', 'Netherlands'), '€3,500 per month (period guessed)', 'Netherlands monthly figure with no period (Bluefield Analytics)');
 eq(pay('€4,253', 'Netherlands'), '€4,253 per month (period guessed)', 'Netherlands monthly figure with no period (Linden Row)');
 eq(pay('€58 per hour'), '€58 per hour', 'hourly rate kept whole');
 eq(pay('£35,000 - £40,000 per annum'), '£35,000 to £40,000 per year', 'UK per annum');

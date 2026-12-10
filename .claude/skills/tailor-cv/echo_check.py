@@ -155,8 +155,17 @@ def tool_forms(jd):
     return forms
 
 
+# links are not prose. The repo link's lowercase "ai" (github.com/<user>/ai-job-search-agent) is its real spelling,
+# not the posting's word "AI" written wrongly, so every check skips URLs: http(s) links and bare github.com/... or linkedin.com/...
+URL_RE = re.compile(r"https?://\S+|(?<![\w.])(?:www\.)?(?:github\.com|linkedin\.com)/[^\s{}]*", re.I)
+
+
+def strip_urls(text):
+    return URL_RE.sub(" ", text)
+
+
 def check_file(path, jd, src_ngrams, title):
-    text = file_text(path)
+    text = strip_urls(file_text(path))
     ws = words(text)
     res = {"file": str(path), "overlaps": [], "style": [], "tool_forms": [], "fails": 0}
     for a, b in spans(ws, src_ngrams):

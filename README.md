@@ -1,6 +1,8 @@
 <div align="center">
 
-<img src="assets/readme/hero.svg" width="100%" alt="Job Search Agent. Scout looks. You apply. The job search that runs while you sleep.">
+<p align="center">
+  <img src="assets/readme/hero.svg" width="100%" alt="Job Search Agent. Scout looks. You apply. The job search that runs while you sleep.">
+</p>
 
 [![CI](https://github.com/sabdulmuiz/ai-job-search-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/sabdulmuiz/ai-job-search-agent/actions/workflows/ci.yml)
 [![Built with n8n](https://img.shields.io/badge/built%20with-n8n-EA4B71)](https://n8n.io)
@@ -29,9 +31,11 @@ It follows **job-search best practice**: a fit score for every role with structu
 
 When I started looking for jobs after completing my master's degree, finding postings that were real, still open and a fit took longer than applying to them. I built this framework to run my own job search: the same `/run-now`, `/build-packs`, `/reach-out` and `/interview-prep` route in this repo, used every morning on my own career.
 
-<img src="assets/readme/applications.svg" width="100%" alt="Tailored applications sent, replies and roles tracked, one envelope per tailored application.">
+<p align="center">
+  <img src="assets/readme/applications.svg" width="100%" alt="Tailored applications, one envelope each: 33 envelopes, one for each tailored application sent. 1 light up in amber as interviews. 144 roles tracked in total.">
+</p>
 
-So far it has tracked 269 roles, and I have used it to send 66 tailored applications. The agent finds and checks the roles, and the pack is ready before I apply. Now it's yours.
+So far it has tracked 144 roles, sent 33 tailored applications, and landed 1 Interview. The agent finds and checks the roles, and the pack is ready before I apply. Now it's yours.
 
 ## Quick start
 
@@ -56,7 +60,9 @@ The full guide, with every credential and the morning schedule, is in [SETUP.md]
 
 ## The route
 
-<img src="assets/readme/route.svg" width="100%" alt="The route from setup to interview: setup, run-now, review-run, build-packs, apply-assist, reach-out and interview-prep. Indigo steps are the agent's, amber steps are yours.">
+<p align="center">
+  <img src="assets/readme/route.svg" width="100%" alt="The route from setup to interview: setup, run-now, review-run, build-packs, apply-assist, reach-out and interview-prep. Indigo steps are the agent's, amber steps are yours.">
+</p>
 
 Each step is a skill you can run in Claude Code as a slash command.
 
@@ -96,7 +102,9 @@ Each step is a skill you can run in Claude Code as a slash command.
 
 ## How does it work?
 
-<img src="assets/readme/run.svg" width="100%" alt="One real morning run: 307 roles collected, 125 new, 32 scored, 21 shortlisted, 19 ready to apply.">
+<p align="center">
+  <img src="assets/readme/run.svg" width="100%" alt="One real morning run: 307 roles collected, 125 new, 32 scored, 21 shortlisted, 19 ready to apply.">
+</p>
 
 - It reads job alerts, company job boards, careers sites and a few job APIs, and drops anything it has seen before.
 - It checks each posting: real employer, still open, fresh, in your markets, the right level, no hidden text.
@@ -124,7 +132,9 @@ The full list is in [docs/RULES.md](docs/RULES.md).
 
 ## What goes into one pack?
 
-<img src="assets/readme/pack.svg" width="100%" alt="One application pack: the posting with hidden text removed, a tailored one-page CV, a cover letter, counted form answers, a second reader's check and the apply link checked.">
+<p align="center">
+  <img src="assets/readme/pack.svg" width="100%" alt="One application pack: the posting with hidden text removed, a tailored one-page CV, a cover letter, counted form answers, a second reader's check and the apply link checked.">
+</p>
 
 - A one-page CV tailored from your master CVs, checked for fill, symbols and ATS keywords. It is built on [Jake Gutierrez's LaTeX template](https://github.com/jakegut/resume), and the pack keeps the `.tex` source next to the PDF, so you can open it in [Overleaf](https://www.overleaf.com) (upload the `.tex`, recompile) or any LaTeX editor and change it before you apply.
 - A cover letter of 250 words or fewer, and form answers with their characters counted in code.

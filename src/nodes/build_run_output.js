@@ -503,6 +503,11 @@ for (const h of CFG.dry_run ? [] : readRows('Read Holds').filter(r => lc(cellOf(
   if (at < 0 || !row || !row.run_id || runIds.has(row.run_id) || row.run_id === run.run_id) continue;
   runIds.add(row.run_id); runs_backfill.push(row);
 }
+// Runs rows a stopped run kept locally (pending_runs.jsonl: asleep on battery or slow Graph, no Graph calls then)
+for (const row of CFG.dry_run ? [] : (safe('Pending Runs', n => n.first().json.pending_runs) || [])) {
+  if (!row || !row.run_id || runIds.has(row.run_id) || row.run_id === run.run_id) continue;
+  runIds.add(row.run_id); runs_backfill.push(row);
+}
 // Shortlisted rows the daily board check found gone from their board (Expired Rows writes them)
 const expired = ((CFG.board_check || {}).mark_expired ? (safe('Board Check', n => n.first().json.expired) || []) : []).slice();
 // a row whose closing date (Apply By) has come is closed without reading the posting: Shortlisted -> Expired,
@@ -553,6 +558,7 @@ const li_links = (safe('Sources Done', n => n.first().json.li_links) || []);
 // written cell by cell (Expired Updates, only while Status is still what this run read). picks_file is for the pack task.
 const DP = CFG.daily_picks || {};
 let picks = [], pick_updates = [], picks_file = null, fit_updates = [], pick_stats = null;
+const pick_next = new Map();   // each existing row's Next Action after this run's marks, for shortlisted.json
 if (DP.enabled && !backlogRun()) {   // the evening backlog run makes no picks
   const dayOf = v => { const ms = toMs(v); return Number.isFinite(ms) ? Math.floor((ms - XL_EPOCH) / 86400000) : 0; };
   const spon = new Map();
@@ -623,7 +629,7 @@ if (DP.enabled && !backlogRun()) {   // the evening backlog run makes no picks
     rescore: { date: CFG.today, ok: !!x.ok, fit: x.fit == null ? '' : x.fit, why: x.why || '' } });
   for (const c of res.changes) {
     if (c.is_new) { const r = pipeline_rows.find(x => String(x.ID) === String(c.id)); if (r) { r['Next Action'] = c.next; r.Notes = c.notes; } }
-    else pick_updates.push({ id: c.id, rank: c.rank, drop_final: !!c.drop_final, note_add: c.note_add || '' });
+    else { pick_updates.push({ id: c.id, rank: c.rank, drop_final: !!c.drop_final, note_add: c.note_add || '' }); pick_next.set(String(c.id), c.next); }
   }
   // company rounds and waiting-role rounds both named, with the roles the extra rounds actually chose for scoring
   const topupWords = t => {
@@ -670,6 +676,6 @@ run.backlog_overdue = st.backlog_overdue ?? '';
 run.note = [CFG.power === 'battery' ? 'started on battery' : '', runFocus() ? runFocus() + ' focus' : '',
   ((h => h ? 'source health: ' + h : '')(clean((safe('Sources Done', n => n.first().json.run) || {}).source_health)))].filter(Boolean).join('; ');   // 6 Dec 2026 (item 3)
 // every Shortlisted row after this run (new rows included, rows it closes left out)
-const shortlisted = shortlistedRows([...readRows('Read Pipeline'), ...pipeline_rows], new Set(expired.map(e => String(e.id))));
+const shortlisted = shortlistedRows([...readRows('Read Pipeline'), ...pipeline_rows], new Set(expired.map(e => String(e.id))), pick_next);
 const pipeline_all = pipelineRows([...readRows('Read Pipeline'), ...pipeline_rows], Object.fromEntries(expired.map(e => [String(e.id), 'Expired'])));   // 3 Dec eve: pipeline.json
 return [{ json: { write: CFG.write_enabled, strengths_gaps, pick_stats, shortlisted, pipeline_all, out_follow: F.out_follow, alumni_searches: CFG.write_enabled ? alumni_searches : [], expired, posting_closed, li_links, pick_updates, fit_updates, picks, picks_file, followups, pipeline_rows, outreach_rows, targets_update, targets_new, hold_rows: holds, holds_update: CFG.write_enabled ? holds_update : [], run_row: run, runs_backfill } }];

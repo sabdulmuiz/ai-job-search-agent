@@ -37,7 +37,7 @@ ok(mk('light run: x').lightRun() === 'light run: x' && H.lightRun() === '', 'lig
 {
   const code = read('run_guard.js').replace('//@helpers', helpers);
   const runs = [r('20261127T0400-link', '2026-11-27 04:00', 1500)];
-  const guard = trig => new Function('$', '$execution', code)(n => n === 'Config' ? one({ ...C, trigger: trig, dry_run: false, link_token: 't', run_link: { token_sha256: '' } })
+  const guard = trig => new Function('$', '$execution', code)(n => n === 'Config' ? one({ ...C, trigger: trig, dry_run: false, link_token: 't', run_link: { token_sha256: '' }, started_ms: Date.now() })
     : n === 'Read Runs' ? { first: () => ({ json: runs[0] }), all: () => runs.map(j => ({ json: j })) } : n === 'n8n API: Running Runs' ? one({ data: [] }) : one({}), { id: '900' })[0].json;
   const g = guard('schedule');
   ok(g.go && /light run/.test(g.light), 'run guard: the 07:43 schedule run goes ahead as a light run');

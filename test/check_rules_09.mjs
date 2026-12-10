@@ -18,7 +18,7 @@ const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAIL ') + msg); if (!
 ok(!!H.agencyWhy('Swisslinx Asia', '', '') && !!H.agencyWhy('Swisslinx', '', '') && !!H.agencyWhy('Infinity Quest', '', '') && !!H.agencyWhy('Wave Visas', '', ''), 'Swisslinx (any region), Infinity Quest, Wave Visas are agencies');
 ok(/visas|consultants in/i.test(H.agencyWhy('Wave Visas Immigration Consultants in Delhi', '', '')) || /agency/.test(H.agencyWhy('Wave Visas Immigration Consultants in Delhi', '', '')), 'Wave Visas Immigration Consultants in Delhi: agency');
 ok(/immigration/.test(H.agencyWhy('Northstar Immigration Services', '', '')) && /visa/.test(H.agencyWhy('Gulf Visa Hub', '', '')) && /consultants in/i.test(H.agencyWhy('Bright Path Consultants in Lahore', '', '')), 'name words: immigration, visa(s), "consultants in <city>"');
-ok(!H.agencyWhy('Visa', '', '') && !H.agencyWhy('Visa Inc', '', '') && !H.agencyWhy('Visa Europe Ltd', '', '') && !H.agencyWhy('Bluefield Analytics', '', ''), 'Visa the payments company is not an agency');
+ok(!H.agencyWhy('Visa', '', '') && !H.agencyWhy('Visa Inc', '', '') && !H.agencyWhy('Visa Europe Ltd', '', '') && !H.agencyWhy('Thornbury Software', '', ''), 'Visa the payments company is not an agency');
 const today = H.xlDate('2026-11-28');
 const pr = { status: 'Shortlisted', applied: '', tier: 'A', fit: 95, posted: today, market: 'UAE', role: 'Business Analyst', track: 'BA' };
 ok(H.pickWhy({ ...pr, company: 'Wave Visas Immigration Consultants in Delhi' }, today) === 'agency' && H.pickWhy({ ...pr, company: 'Harbor Analytics' }, today) === '', 'an agency is never a daily pick; a normal company still is');

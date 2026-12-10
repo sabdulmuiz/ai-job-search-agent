@@ -155,6 +155,33 @@ if (AP.enabled && U && U.usageCycle) {
     fbLeft -= n; indeedLeft -= est; headroom -= est;
     notes.push(`Indeed fallback for ${market}: blackfalcondata found nothing there ${(st.indeed_zero || {})[market]} runs in a row`);
   }
+  // the career-site trial (UK only, whatever the focus). Read the run started on an earlier day once Apify says it
+  // finished (never half a list); start a new one on a trial day. Its spend this cycle comes from the runs it started.
+  const CSt = AP.career_sites || {};
+  if (CSt.enabled && today <= (CSt.trial_until || '')) {
+    const cs = st.career_sites || {}, mine = new Set((cs.runs || []).map(r => r.id));
+    const csSpent = runs.filter(r => mine.has(r.id) && Date.parse(r.startedAt) >= start).reduce((n, r) => n + Number(r.usageTotalUsd || 0), 0);
+    plan.apify_spent.career_sites = Math.round(csSpent * 1000) / 1000;
+    if (cs.pending) {
+      const r = runs.find(x => x.id === cs.pending.id), age = (Date.parse(today + 'T00:00:00Z') - Date.parse(cs.pending.date + 'T00:00:00Z')) / 864e5;
+      if (r && ['SUCCEEDED', 'TIMED-OUT', 'ABORTED'].includes(r.status)) plan.career_read = { id: r.id, status: r.status, started: cs.pending.date, usd: Number(r.usageTotalUsd || 0),
+        url: `${CFG.endpoints.apify}/actor-runs/${r.id}/dataset/items?clean=true&format=json&limit=${(CSt.max_jobs || 80) * 2}` };
+      else if (r && r.status === 'FAILED') { plan.career_drop = r.id; notes.push(`Career sites (trial): the run of ${cs.pending.date} failed`); }
+      else if (age > (CSt.pending_max_days || 3)) { plan.career_drop = cs.pending.id; notes.push(`Career sites (trial): the run of ${cs.pending.date} never finished (${r ? r.status : 'not in the run list'}); dropped`); }
+      else notes.push(`Career sites (trial): the run of ${cs.pending.date} is still ${r ? r.status : 'not listed'}; read next run`);
+    }
+    const dow = new Date(Date.parse(today + 'T12:00:00Z')).getUTCDay();
+    const est = CSt.est_usd_per_run || 0.25, left = Math.min(headroom, (AP.budgets.career_sites || 0) - csSpent);
+    if ((CSt.days || []).includes(dow) && today <= (CSt.start_until || '') && cs.started !== today && (!cs.pending || plan.career_read || plan.career_drop)) {
+      if (left < (CSt.max_charge_usd || est)) notes.push(`Career sites (trial): budget left $${Math.max(0, left).toFixed(2)}, no run today`);
+      else {
+        plan.career_start = { date: today, url: `${CFG.endpoints.apify}/acts/${CSt.actor}/runs?maxTotalChargeUsd=${CSt.max_charge_usd || 0.3}`,
+          input: { keywords: [...new Set(Object.values(CFG.tracks).flat())], excludeKeywords: CSt.exclude_keywords || [], locations: CSt.locations || ['United Kingdom'],
+            postedWithinDays: CSt.posted_within_days || 3, includeDescription: true, maxJobs: CSt.max_jobs || 80, maxJobsPerCompany: 0, companyUrls: [] } };
+        headroom -= CSt.max_charge_usd || est;
+      }
+    }
+  }
   plan.apify_headroom = headroom;
 } else if (AP.enabled) notes.push('Apify: usage not readable, no Apify run');
 
@@ -207,6 +234,6 @@ if (plan.catchup.length) notes.push(`Read back ${(A.catchup_days || 7)} days (fi
 // a light run reads no alert mail and starts no Apify or JSearch run, and makes no LinkedIn search; the open
 // check keeps its LinkedIn job pages
 const LIGHT = lightRun() || (backlogRun() ? 'evening backlog run' : '');   // the backlog run reads no source either
-if (LIGHT) { plan.mail = []; plan.apify = []; plan.jsearch = []; plan.li.search_left = 0; plan.light = LIGHT; notes.push('Light run: no alert mail, Apify, JSearch or LinkedIn search'); }
+if (LIGHT) { plan.mail = []; plan.apify = []; plan.jsearch = []; plan.career_read = null; plan.career_start = null; plan.li.search_left = 0; plan.light = LIGHT; notes.push('Light run: no alert mail, Apify, JSearch or LinkedIn search'); }
 plan.notes = notes;
 return plan.mail.length ? plan.mail.map((m, i) => ({ json: { ...m, ...(i === 0 ? { plan } : {}) } })) : [{ json: { url: '', plan } }];

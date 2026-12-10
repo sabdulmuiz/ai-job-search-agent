@@ -85,8 +85,8 @@ await (async () => {
 // ---- 6.3-6.6: the approved caps ----
 const AP = C.sources.apify;
 ok(C.sources.max_postings === 120 && C.llm.daily_budget.stop_scoring_at === 170000, '6.3: max_postings 120; the Groq day stop stays 170,000');
-ok(AP.stop_usd === 9 && AP.budgets.linkedin_details === 2 && AP.budgets.company_search === 1.5 && AP.budgets.indeed === 2.5 && AP.budgets.linkedin_search === 2.5 && AP.details.max_per_run === 25
-  && AP.company_search.max_jobs === 120 && AP.company_search.max_names === 100 && AP.indeed.countries_per_run === 2 && AP.indeed.incremental === false, '6.4: Apify stop $9.00, budgets, details 25 a run, company search 120 jobs and 100 names, Indeed 2 countries a run, incremental off');
+ok(AP.stop_usd === 9 && AP.budgets.linkedin_details === 2 && AP.budgets.company_search === 1.5 && AP.budgets.indeed === 1.75 && AP.budgets.linkedin_search === 2.5 && AP.details.max_per_run === 25
+  && AP.company_search.max_jobs === 120 && AP.company_search.max_names === 100 && AP.indeed.countries_per_run === 2 && AP.indeed.incremental === false, '6.4: Apify stop $9.00, budgets (Indeed 1.75 since the 10 Dec career-site trial), details 25 a run, company search 120 jobs and 100 names, Indeed 2 countries a run, incremental off');
 ok(C.sources.jsearch.per_day === 6 && C.sources.jsearch.month_cap === 190 && C.sources.jsearch.searches.filter(s => s.market === 'UK').length === 5 && C.sources.jsearch.searches.filter(s => s.market === 'Gulf').length === 1,
   '6.5: JSearch six a day (five UK title sets, one Gulf), month cap 190');
 ok(C.caps.hunter_daily_cap === 4 && C.caps.hunter_min_left === 5, '6.6: Hunter 4 lookups a run, none at 5 credits or fewer');
