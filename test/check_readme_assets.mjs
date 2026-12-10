@@ -72,7 +72,7 @@ for (const f of ['hero', 'applications', 'route', 'run', 'pack']) {
     ok(desc === `${a[0][1]} envelopes, one for each tailored application sent. ${i[0][1]} light up in amber as interviews. ${r[0][1]} roles tracked in total.`, 'applications.svg description matches its figures');
     ok((t.match(/<use href="#env"/g) || []).length === +a[0][1], 'one envelope per tailored application');
     ok((t.match(/<use href="#lit"/g) || []).length === Math.min(+i[0][1], +a[0][1]), 'one amber envelope per interview');
-    const word = +i[0][1] === 1 ? 'Interview' : 'Interviews';
+    const word = +i[0][1] === 1 ? 'interview' : 'interviews';
     ok(readme.includes(`So far it has tracked ${r[0][1]} roles, sent ${a[0][1]} tailored applications, and landed ${i[0][1]} ${word}. The agent finds and checks the roles, and the pack is ready before I apply. Now it's yours.`), 'the README line matches the envelope diagram');
     ok(readme.includes(`alt="Tailored applications, one envelope each: ${desc}"`), 'the envelope diagram\'s alt text matches its description');
   }
@@ -80,6 +80,29 @@ for (const f of ['hero', 'applications', 'route', 'run', 'pack']) {
   ok(!/\bUK\b|repl(y|ies)/i.test(t), 'applications.svg says nothing of the UK or replies');
   const block = readme.slice(readme.indexOf('<img src="assets/readme/applications.svg"'), readme.indexOf('## Quick start'));
   ok(!/\bUK\b|repl(y|ies)/i.test(block), 'the README line and alt text say nothing of the UK or replies');
+}
+// where interviews light up: a fixed spread on the 11 x 3 grid, row 2 col 4 first, then row 2 col 8 and
+// row 1 col 6; other grid sizes use the same places scaled; the built diagram lights the first ones in that order
+{
+  const py = `import sys,json;sys.path.insert(0,sys.argv[1]);import build_svgs as b
+out={}
+for n,k in ((33,1),(33,3),(33,5),(33,7),(80,3),(150,3)):
+  c,r,_=b.envelope_grid(n);out['%d_%d'%(n,k)]=[[i//c+1,i%c+1] for i in b.interview_slots(n,c,r,k)]
+print(json.dumps(out))`;
+  const { execFileSync } = await import('node:child_process');
+  const got = JSON.parse(execFileSync('python3', ['-c', py, dir]).toString());
+  const s = x => JSON.stringify(x);
+  ok(s(got['33_1']) === s([[2, 4]]), `1 interview on 33 envelopes: row 2 col 4 (got ${s(got['33_1'])})`);
+  ok(s(got['33_3']) === s([[2, 4], [2, 8], [1, 6]]), `3 interviews: row 2 col 4, row 2 col 8, row 1 col 6 (got ${s(got['33_3'])})`);
+  ok(s(got['33_5']) === s([[2, 4], [2, 8], [1, 6], [3, 2], [3, 10]]), `5 interviews: then row 3 col 2 and row 3 col 10 (got ${s(got['33_5'])})`);
+  ok(got['33_7'].length === 7 && new Set(got['33_7'].map(s)).size === 7, '7 interviews: two more, all different');
+  ok(got['80_3'].length === 3 && got['150_3'].length === 3, '80 and 150 envelopes take the same spread');
+  const t = fs.readFileSync(path.join(dir, 'applications.svg'), 'utf8');
+  const env = [...t.matchAll(/<use href="#env" transform="translate\(([\d.]+) ([\d.]+)\)/g)].map(m => `${m[1]} ${m[2]}`);
+  const lit = [...t.matchAll(/<use href="#lit" transform="translate\(([\d.]+) ([\d.]+)\)/g)].map(m => `${m[1]} ${m[2]}`);
+  const cols = new Set(env.map(e => e.split(' ')[0])).size;
+  const want = JSON.parse(execFileSync('python3', ['-c', `import sys;sys.path.insert(0,sys.argv[1]);import build_svgs as b;n=${env.length};c,r,_=b.envelope_grid(n);print(b.interview_slots(n,c,r,${lit.length}))`, dir]).toString());
+  ok(cols && lit.every((p, j) => p === env[want[j]]), 'applications.svg lights the interview envelopes in the spread order');
 }
 const gif = path.join(dir, 'scout_loop.gif');
 ok(fs.existsSync(gif) && fs.statSync(gif).size < 400 * 1024, 'scout_loop.gif exists and is under 400 KB');

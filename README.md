@@ -35,7 +35,7 @@ When I started looking for jobs after completing my master's degree, finding pos
   <img src="assets/readme/applications.svg" width="100%" alt="Tailored applications, one envelope each: 33 envelopes, one for each tailored application sent. 1 light up in amber as interviews. 144 roles tracked in total.">
 </p>
 
-So far it has tracked 144 roles, sent 33 tailored applications, and landed 1 Interview. The agent finds and checks the roles, and the pack is ready before I apply. Now it's yours.
+So far it has tracked 144 roles, sent 33 tailored applications, and landed 1 interview. The agent finds and checks the roles, and the pack is ready before I apply. Now it's yours.
 
 ## Quick start
 

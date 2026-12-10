@@ -328,7 +328,7 @@ def pack():
     for label, rot, j in pages:
         a = 16 + j * 11
         css.append(".p%d{animation:p%d %ds cubic-bezier(.2,.7,.2,1) infinite}" % (j, j, T))
-        css.append("@keyframes p%d{0%%,%s%%{transform:translate(-%dpx,40px) scale(.2) rotate(0deg);opacity:0}%s%%,93%%{transform:translate(0,0) scale(1) rotate(%sdeg);opacity:1}98%%,100%%{transform:translate(0,0) scale(1) rotate(%sdeg);opacity:0}}" % (j, a, 190 + j * 34, a + 8, rot, rot))
+        css.append("@keyframes p%d{0%%,%s%%{transform:translate(-%dpx,40px) scale(.2) rotate(0deg);opacity:0}%s%%,93%%{transform:translate(0,0) scale(1) rotate(%sdeg);opacity:1}98%%,100%%{transform:translate(0,0) scale(1) rotate(%sdeg);opacity:0}}" % (j, a, 190 + j * 62, a + 8, rot, rot))
     css.append(".lens{animation:lens %ds ease-in-out infinite}@keyframes lens{0%%,50%%{transform:translate(-46px,-10px);opacity:0}53%%{opacity:1}60%%{transform:translate(46px,26px)}66%%{transform:translate(120px,-6px);opacity:1}69%%,100%%{transform:translate(120px,-6px);opacity:0}}" % T)
     for j in range(4):
         a = 68 + j * 5.5
@@ -353,9 +353,9 @@ def pack():
         b.append(txt(cx, 366 + k * 23, part, 18, TEXT, anchor="middle", op=.62))
     # the pages
     sxp = 742
-    b.append('<line x1="%s" y1="%s" x2="%s" y2="%s" stroke="%s" stroke-opacity=".55" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="2 11" class="flow"/>' % (cx + 60, py, sxp - 96, py, AMBER))
+    b.append('<line x1="%s" y1="%s" x2="%s" y2="%s" stroke="%s" stroke-opacity=".55" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="2 11" class="flow"/>' % (cx + 60, py, sxp - 140, py, AMBER))
     for label, rot, j in pages:
-        x = sxp - 58 + (j - 1) * 46
+        x = sxp - 58 + (j - 1) * 74   # 74 apart: each page label shows in full beside the next page
         g = ['<g class="pg p%d"><rect x="%s" y="118" width="116" height="152" rx="9" fill="%s" stroke="#C9CEEA" stroke-width="1"/>' % (j, x, TEXT)]
         g.append(txt(x + 12, 144, label, 18, "#3A459F", 700, ls=.3))
         for i, w in enumerate((88, 74, 84, 58, 88, 70, 80)):
@@ -429,6 +429,28 @@ def envelope_grid(n, gw=1100, gh=212, gap=.25):
     return cols, rows, min(ew, 96)
 
 
+# Where interviews light up: a fixed spread, the same every build. On the 11 x 3 grid: row 2 col 4,
+# row 2 col 8, row 1 col 6, row 3 col 2, row 3 col 10 (rows and columns counted from 1), then the nearest free envelopes
+# to the middle of the grid. Other grids use the same places scaled: the column as a share of the width, and the
+# middle row with the rows just above and below it.
+SPREAD = ((0, 0.3), (0, 0.7), (-1, 0.5), (1, 0.1), (1, 0.9))
+
+
+def interview_slots(n, cols, rows, count):
+    """Envelope indexes (0-based, row by row) for count interviews, in the order they light up."""
+    count = min(max(count, 0), n)
+    mid = (rows - 1) // 2
+    out = []
+    for dr, f in SPREAD:
+        r, c = mid + dr, int(round(f * (cols - 1)))
+        i = r * cols + c
+        if 0 <= r < rows and i < n and i not in out:
+            out.append(i)
+    cy, cx = mid, (cols - 1) / 2.0
+    rest = sorted((i for i in range(n) if i not in out), key=lambda i: ((i // cols - cy) ** 2 + (i % cols - cx) ** 2, i))
+    return (out + rest)[:count]
+
+
 def applications(tailored, interviews, tracked):
     """Every envelope is one tailored application. They drop in one after another, then each interview turns amber
     with a pop and one ring, and the three figures arrive in step: applications, interviews, roles tracked."""
@@ -442,7 +464,7 @@ def applications(tailored, interviews, tracked):
     ny = grid_bottom + 32 + 43            # the figures' baseline (60 px numbers, cap height about 43)
     H = int(round(ny + 32 + 6 + 34))      # label, its descent, then the same padding as the top
     k = ew / 40
-    lit = sorted(set(int(((j * 0.618034) + 0.31) % 1 * n) for j in range(min(interviews, n))))  # scattered, the same every build
+    lit = interview_slots(n, cols, rows, interviews)
     slots = max(min(n, 40), 1)
 
     def at(i):
