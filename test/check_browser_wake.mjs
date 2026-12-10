@@ -29,6 +29,14 @@ const reader = (states, giveUp) => new Promise(resolve => {
   let out = ''; p.stdout.on('data', d => out += d); p.stderr.on('data', d => out += d);
   p.on('close', code => { let j = null; try { j = JSON.parse(fs.readFileSync(path.join(dir, 'browser_jobs.json'), 'utf8')); } catch (e) {} resolve({ code, out, j }); });
 });
+// the reader needs a headless Chromium (npx playwright install chromium); say so plainly instead of five unclear FAILs
+{
+  const { chromium } = await import('playwright');
+  if (!fs.existsSync(chromium.executablePath())) {
+    console.log('FAIL no headless Chromium installed for the browser reader: run npx playwright install chromium');
+    process.exit(1);
+  }
+}
 // asleep twice, then a full wake: it waits, then reads both sites
 let r = await reader([asleep, asleep, awake], '2359');
 ok(r.code === 0 && /waiting before the first site/.test(r.out), 'asleep on battery: waits for a full wake');

@@ -24,6 +24,7 @@ jobs:
         run: |
           npm ci
           npm install -g n8n
+          npx playwright install --with-deps chromium
           pip install openpyxl pymupdf
       - name: Build
         run: node src/build.mjs
