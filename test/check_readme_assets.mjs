@@ -58,18 +58,18 @@ for (const f of ['hero', 'applications', 'route', 'run', 'pack']) {
   const small = [...t.matchAll(/font-size="([\d.]+)"/g)].map(x => +x[1]).filter(x => x < 16);
   ok(!small.length, `${f}.svg has no text under 16 px (found ${small.join(', ')})`);
 }
-// the envelope diagram: tailored applications (white), interviews (amber), roles tracked (periwinkle), in that order; no replies, no UK
+// the envelope diagram: tailored applications (white), roles tracked (periwinkle), interviews (amber), in that order; no replies, no UK
 {
   const t = fs.readFileSync(path.join(dir, 'applications.svg'), 'utf8');
   const figs = [...t.matchAll(/<g class="f f\d">(.*?)<\/g>/g)].map(x => [...x[1].matchAll(/fill="(#[0-9A-F]+)"[^>]*>([^<]+)</g)].map(y => [y[1], y[2]]));
   ok(figs.length === 3, 'applications.svg has three figures');
   if (figs.length === 3) {
-    const [a, i, r] = figs;
+    const [a, r, i] = figs;   // left to right: tailored applications, roles tracked, interviews
     ok(a[0][0] === '#F2F4FF' && a[1][1] === 'tailored applications', 'first figure: tailored applications, white');
-    ok(i[0][0] === '#FFB454' && i[1][1] === (+i[0][1] === 1 ? 'interview' : 'interviews'), 'second figure: interview(s), amber, singular or plural by count');
-    ok(r[0][0] === '#9AA6E8' && r[1][1] === 'roles tracked', 'third figure: roles tracked, periwinkle');
+    ok(i[0][0] === '#FFB454' && i[1][1] === (+i[0][1] === 1 ? 'interview' : 'interviews'), 'third figure: interview(s), amber, singular or plural by count');
+    ok(r[0][0] === '#9AA6E8' && r[1][1] === 'roles tracked', 'second figure: roles tracked, periwinkle');
     const desc = (t.match(/<desc id="d">([^<]*)<\/desc>/) || [])[1] || '';
-    ok(desc === `${a[0][1]} envelopes, one for each tailored application sent. ${i[0][1]} light up in amber as interviews. ${r[0][1]} roles tracked in total.`, 'applications.svg description matches its figures');
+    ok(desc === `${a[0][1]} envelopes, one for each tailored application sent. ${r[0][1]} roles tracked. ${+i[0][1] === 1 ? '1 lights up in amber as an interview.' : `${i[0][1]} light up in amber as interviews.`}`, 'applications.svg description matches its figures');
     ok((t.match(/<use href="#env"/g) || []).length === +a[0][1], 'one envelope per tailored application');
     ok((t.match(/<use href="#lit"/g) || []).length === Math.min(+i[0][1], +a[0][1]), 'one amber envelope per interview');
     const word = +i[0][1] === 1 ? 'interview' : 'interviews';
@@ -77,6 +77,9 @@ for (const f of ['hero', 'applications', 'route', 'run', 'pack']) {
     ok(readme.includes(`alt="Tailored applications, one envelope each: ${desc}"`), 'the envelope diagram\'s alt text matches its description');
   }
   ok(/<title id="t">Tailored applications, one envelope each<\/title>/.test(t), 'applications.svg title');
+  // the story's order: applications, then roles tracked, then the amber pop with the interviews figure, last
+  const at = name => +((t.match(new RegExp(`@keyframes ${name}\\{0%,([\\d.]+)%`)) || [])[1]);
+  ok(at('f0') < at('f1') && at('f1') < at('y0') && at('y0') <= at('f2'), `applications.svg animation order: applications ${at('f0')}%, roles tracked ${at('f1')}%, amber pop ${at('y0')}%, interviews ${at('f2')}%`);
   ok(!/\bUK\b|repl(y|ies)/i.test(t), 'applications.svg says nothing of the UK or replies');
   const block = readme.slice(readme.indexOf('<img src="assets/readme/applications.svg"'), readme.indexOf('## Quick start'));
   ok(!/\bUK\b|repl(y|ies)/i.test(block), 'the README line and alt text say nothing of the UK or replies');
