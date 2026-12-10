@@ -121,6 +121,36 @@ print(json.dumps(out))`;
   const want = JSON.parse(execFileSync('python3', ['-c', `import sys;sys.path.insert(0,sys.argv[1]);import build_svgs as b;n=${env.length};c,r,_=b.envelope_grid(n);print(b.interview_slots(n,c,r,${lit.length}))`, dir]).toString());
   ok(cols && lit.every((p, j) => p === env[want[j]]), 'applications.svg lights the interview envelopes in the builder\'s order');
 }
+// envelope timing: "tailored applications" rises only once the last envelope has landed, at 33, 80 and
+// 150 envelopes; route: the stops centred on their text (margins within 4) and command labels at least 12 apart
+{
+  const { execFileSync } = await import('node:child_process');
+  const py = `import sys,re,json;sys.path.insert(0,sys.argv[1]);import build_svgs as b
+out={}
+for n in (33,80,150):
+  t=b.applications(n,5,144)
+  ends=[float(x) for x in re.findall(r'@keyframes s\\d+\\{0%,[\\d.]+%\\{[^}]*\\}([\\d.]+)%',t)]
+  f=[float(x) for x in re.findall(r'@keyframes f\\d\\{0%,([\\d.]+)%',t)]
+  y=[float(x) for x in re.findall(r'@keyframes y\\d+\\{0%,([\\d.]+)%',t)]
+  out[n]={'drops':len(ends),'landed':max(ends),'f':f,'y':y}
+r=open(sys.argv[2]).read();W=1280
+els=[(float(x),int(y),c,'ui-monospace' in ff,float(fs)) for x,y,ff,fs,c in re.findall(r'<text[^>]* x="([\\d.]+)" y="(\\d+)" font-family="([^"]+)" font-size="([\\d.]+)"[^>]*>([^<]+)</text>',r) if int(y)>200]
+edge=[(x-b.text_width(c,fs,m)/2,x+b.text_width(c,fs,m)/2,y,c) for x,y,c,m,fs in els]
+cmds=sorted([e for e in edge if e[3].startswith('/')])
+out['route']={'left':min(e[0] for e in edge),'right':W-max(e[1] for e in edge),'gaps':[[cmds[i][3],cmds[i+1][3],cmds[i+1][0]-cmds[i][1]] for i in range(len(cmds)-1)]}
+print(json.dumps(out))`;
+  const got = JSON.parse(execFileSync('python3', ['-c', py, dir, path.join(dir, 'route.svg')]).toString());
+  for (const n of [33, 80, 150]) {
+    const g = got[n];
+    ok(g.drops === n, `${n} envelopes: one drop each (got ${g.drops})`);
+    ok(g.f[0] >= g.landed - 0.01, `${n} envelopes: "tailored applications" starts at ${g.f[0]}%, after the last envelope lands at ${g.landed}%`);
+    ok(g.f[0] < g.f[1] && g.f[1] < g.y[0] && g.y[0] <= g.f[2] && (g.f[2] - g.y[0]) * 0.11 <= 0.2, `${n} envelopes: applications, roles tracked, then the pop with the interviews figure within 0.2 s`);
+    ok(g.landed * 0.11 >= 2.8 && g.landed * 0.11 <= 3.8, `${n} envelopes: the grid fills in about 3 s (${(g.landed * 0.11).toFixed(2)} s)`);
+  }
+  const r = got.route;
+  ok(Math.abs(r.left - r.right) <= 4, `route.svg: stop block centred (left ${r.left.toFixed(1)}, right ${r.right.toFixed(1)})`);
+  ok(r.gaps.length === 6 && r.gaps.every(g => g[2] >= 12), `route.svg: neighbouring command labels at least 12 apart (${r.gaps.map(g => Math.round(g[2])).join(', ')})`);
+}
 const gif = path.join(dir, 'scout_loop.gif');
 ok(fs.existsSync(gif) && fs.statSync(gif).size < 400 * 1024, 'scout_loop.gif exists and is under 400 KB');
 console.log(fail ? `README ASSETS FAILED: ${fail} of ${pass + fail}` : `README ASSETS PASSED: ${pass} checks`);

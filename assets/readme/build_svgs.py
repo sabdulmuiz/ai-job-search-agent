@@ -135,6 +135,21 @@ def icon(name, cx, cy, col=TEXT):
     return '<g transform="translate(%s %s)">%s</g>' % (cx, cy, d)
 
 
+# Advance widths per 100 px for characters 32-126, measured from system-ui (San Francisco) in Chromium; monospace is
+# 60 for every character. Used to place text by its real width (the route's centring and its checks).
+SANS_W = [int(v) for v in (
+    "21,27,40,60,60,81,67,25,32,32,40,60,21,43,21,28,61,44,57,59,60,58,62,55,60,62,21,21,60,60,60,49,87,64,60,69,68,55,53,"
+    "71,70,22,50,60,52,83,70,73,58,73,60,59,58,70,63,92,63,61,62,32,28,32,60,53,50,50,55,50,55,51,30,55,54,21,21,49,20,80,"
+    "53,53,55,55,31,47,30,53,48,72,47,49,47,32,22,32,60").split(",")]
+
+
+def text_width(s, size, mono=False):
+    """Approximate rendered width of s at size px."""
+    if mono:
+        return len(s) * .6 * size
+    return sum(SANS_W[ord(c) - 32] if 32 <= ord(c) < 127 else 60 for c in s) * size / 100.0
+
+
 def wrap2(s):
     """Two lines, split at the space that keeps the longer line shortest (for labels under a stop or a column)."""
     w = s.split(" ")
@@ -260,7 +275,7 @@ def scout_tile(loop=3.0, flat=False):
 # ---------------------------------------------------------------- the route
 
 def route():
-    W, H, T = 1280, 314, 16
+    W, T = 1280, 16
     stops = [("/setup", "Set up your profile", AMBER, "setup"),
              ("/run-now", "Find and score roles", INDIGO, "run"),
              ("/review-run", "Check the shortlist", INDIGO, "review"),
@@ -269,7 +284,15 @@ def route():
              ("/reach-out", "Message the right person", AMBER, "chat"),
              ("/interview-prep", "Practice each round", AMBER, "mic")]
     n = len(stops)
-    x0, x1, ly = 112, 1168, 160
+    ly, step, fs = 160, 176, 20
+    # centre the stops on their visible text: the widest text under the first and the last stop sets the margins
+    half = lambda cmd, sub: max([text_width(cmd, fs, mono=True)] + [text_width(t, fs) for t in wrap2(sub)]) / 2
+    span = step * (n - 1)
+    x0 = (W - span - half(*stops[-1][:2]) + half(*stops[0][:2])) / 2
+    x1 = x0 + span
+    right = x1 + half(*stops[-1][:2])
+    last_base = ly + 102 + 24
+    H = int(round(last_base + .24 * fs + (46 - .93 * 18)))   # bottom padding = the legend's top padding
     xs = [x0 + i * (x1 - x0) / (n - 1) for i in range(n)]
     arr = [4 + i * 12 for i in range(n)]
     css = [scout_css(), ".flow{animation:flow 1.8s linear infinite}@keyframes flow{to{stroke-dashoffset:-26}}", ".ring{transform-box:fill-box;transform-origin:center}"]
@@ -290,13 +313,13 @@ def route():
         css.append("@keyframes t%d{0%%,%s%%{fill-opacity:.55}%s%%,90%%{fill-opacity:1}95%%,100%%{fill-opacity:.55}}" % (i, a, e))
     css.append("@media (prefers-reduced-motion: reduce){*{animation:none!important}.on{opacity:1}.done{stroke-dashoffset:0}.walk{transform:translateX(%.1fpx)}.t{fill-opacity:1}}" % (x1 - x0))
     b = []
-    lx = W - 56
+    lx = round(right, 1)
     b.append(txt(lx, 46, "you do it", 18, TEXT, anchor="end", op=.8))
     b.append('<rect x="%s" y="32" width="15" height="15" rx="4" fill="%s"/>' % (lx - 104, AMBER))
     b.append(txt(lx - 128, 46, "the agent does it", 18, TEXT, anchor="end", op=.8))
     b.append('<rect x="%s" y="32" width="15" height="15" rx="4" fill="%s"/>' % (lx - 297, INDIGO))
-    b.append('<line x1="%d" y1="%d" x2="%d" y2="%d" stroke="%s" stroke-opacity=".35" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="2 11" class="flow"/>' % (x0, ly, x1, ly, PERI))
-    b.append('<line x1="%d" y1="%d" x2="%d" y2="%d" pathLength="1" stroke="%s" stroke-width="3" stroke-dasharray="1 1" class="done"/>' % (x0, ly, x1, ly, PERI))
+    b.append('<line x1="%.1f" y1="%d" x2="%.1f" y2="%d" stroke="%s" stroke-opacity=".35" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="2 11" class="flow"/>' % (x0, ly, x1, ly, PERI))
+    b.append('<line x1="%.1f" y1="%d" x2="%.1f" y2="%d" pathLength="1" stroke="%s" stroke-width="3" stroke-dasharray="1 1" class="done"/>' % (x0, ly, x1, ly, PERI))
     for i, (cmd, sub, col, ic) in enumerate(stops):
         cx = xs[i]
         g = ['<g class="s%d">' % i]
@@ -304,9 +327,9 @@ def route():
         g.append('<rect x="%.1f" y="%d" width="52" height="52" rx="15" fill="%s" stroke="%s" stroke-opacity=".45" stroke-width="2"/>' % (cx - 26, ly - 26, NIGHT, PERI))
         g.append(icon(ic, cx, ly, PERI))
         g.append('<g class="on" opacity="0"><rect x="%.1f" y="%d" width="52" height="52" rx="15" fill="%s"/>%s</g>' % (cx - 26, ly - 26, col, icon(ic, cx, ly, NIGHT if col == AMBER else TEXT)))
-        g.append(txt("%.1f" % cx, ly + 66, cmd, 18, AMBER if col == AMBER else "#B9C1FF", 700, anchor="middle", font=MONO, op=.55, cls="t"))
+        g.append(txt("%.1f" % cx, ly + 71, cmd, fs, AMBER if col == AMBER else "#B9C1FF", 700, anchor="middle", font=MONO, op=.55, cls="t"))
         for k, part in enumerate(wrap2(sub)):
-            g.append(txt("%.1f" % cx, ly + 94 + k * 23, part, 18, TEXT, anchor="middle", op=.66))
+            g.append(txt("%.1f" % cx, ly + 102 + k * 24, part, fs, TEXT, anchor="middle", op=.66))
         g.append("</g>")
         b.append("".join(g))
     b.append('<g class="walk">%s</g>' % scout(x0, ly - 34, .4, ticket=False))
@@ -469,9 +492,10 @@ def interview_slots(n, cols, rows, count):
 
 
 def applications(tailored, interviews, tracked):
-    """Every envelope is one tailored application. They drop in one after another, then each interview turns amber
-    with a pop and one ring, and the three figures arrive in step: applications, interviews, roles tracked."""
-    W, T, gap = 1280, 14, .25
+    """Every envelope is one tailored application. They drop in one after another; as the last one lands the
+    applications figure rises, then roles tracked, then each interview turns amber with a pop and one ring, its figure
+    with it."""
+    W, T, gap = 1280, 11, .25
     n = max(tailored, 0)
     cols, rows, ew = envelope_grid(n)
     eh, g = ew * .7, ew * gap
@@ -482,31 +506,36 @@ def applications(tailored, interviews, tracked):
     H = int(round(ny + 32 + 6 + 34))      # label, its descent, then the same padding as the top
     k = ew / 40
     lit = interview_slots(n, cols, rows, interviews)
-    slots = max(min(n, 40), 1)
+    slots = max(n, 1)                     # one drop per envelope, one after another
 
     def at(i):
         return gx0 + (i % cols) * (ew + g), top + (i // cols) * (eh + g)
 
-    css = [".e,.y,.r,.f{animation-duration:%ds;animation-iteration-count:infinite;animation-fill-mode:both}" % T,
+    # The timeline in seconds, worked out from the number of envelopes: they land one after another,
+    # row by row, from 0.3 s, the last drop ending about 3.3 s whatever the count (the gap between drops shrinks as the
+    # count grows); "tailored applications" rises as the last one settles, "roles tracked" 1 s later, then the amber
+    # pops 1 s after that (0.15 s apart) with the interviews figure; everything holds, then fades out together.
+    pc = lambda sec: sec * 100.0 / T
+    drop, start, fill = .4, .3, 2.6
+    css = [".e,.y,.r,.f{animation-duration:%ss;animation-iteration-count:infinite;animation-fill-mode:both}" % T,
            ".y,.r{transform-box:fill-box;transform-origin:center}"]
-    # envelopes land one after another, row by row, between 3% and 38% of the loop
+    hold, fade = 9.6, 10.4
+    keep = "%.2f%%{opacity:1;transform:%s}%.2f%%,100%%{opacity:0;transform:%s}"
     for s in range(slots):
-        a = 3 + s * 35.0 / slots
-        css.append(".s%d{animation-name:s%d}@keyframes s%d{0%%,%.1f%%{opacity:0;transform:translateY(-%.0fpx);animation-timing-function:cubic-bezier(.2,.8,.3,1.25)}%.1f%%,90%%{opacity:1;transform:translateY(0)}96%%,100%%{opacity:0;transform:translateY(0)}}"
-                   % (s, s, s, a, ew * .35, a + 3))
-    # after the grid and the first two figures, each interview pops amber and sends out one ring: the last thing to happen
-    p0 = 54.0
-    step = min(3.0, 12.0 / max(len(lit) - 1, 1))
-    pops = [p0 + j * step for j in range(len(lit))]
+        a = start + (s * fill / (slots - 1) if slots > 1 else 0)
+        css.append(".s%d{animation-name:s%d}@keyframes s%d{0%%,%.2f%%{opacity:0;transform:translateY(-%.0fpx);animation-timing-function:cubic-bezier(.2,.8,.3,1.25)}%.2f%%,%s}"
+                   % (s, s, s, pc(a), ew * .35, pc(a + drop), keep % (pc(hold), "translateY(0)", pc(fade), "translateY(0)")))
+    landed = start + (fill if slots > 1 else 0) + drop      # the last envelope's drop ends here
+    f_at = (landed, landed + 1.0, landed + 2.0 + .1)       # applications, roles tracked, interviews (with the first pop)
+    pops = [landed + 2.0 + j * .15 for j in range(len(lit))]
     for j, p in enumerate(pops):
-        css.append(".y%d{animation-name:y%d}@keyframes y%d{0%%,%.1f%%{opacity:0;transform:scale(.7)}%.1f%%{opacity:1;transform:scale(1.25)}%.1f%%,90%%{opacity:1;transform:scale(1)}96%%,100%%{opacity:0;transform:scale(1)}}"
-                   % (j, j, j, p, p + 1.5, p + 3))
-        css.append(".r%d{animation-name:r%d;animation-timing-function:ease-out}@keyframes r%d{0%%,%.1f%%{opacity:0;transform:scale(1)}%.1f%%{opacity:.9;transform:scale(1.05)}%.1f%%,100%%{opacity:0;transform:scale(2.3)}}"
-                   % (j, j, j, p + 1, p + 1.6, p + 12))
-    # the figures, left to right: applications as the grid fills, roles tracked once it has landed, interviews with the pops
-    for i, a in enumerate((22, 44, p0 + 2)):
-        css.append(".f%d{animation-name:f%d}@keyframes f%d{0%%,%.1f%%{opacity:0;transform:translateY(10px)}%.1f%%,90%%{opacity:1;transform:translateY(0)}96%%,100%%{opacity:0;transform:translateY(0)}}"
-                   % (i, i, i, a, a + 4))
+        css.append(".y%d{animation-name:y%d}@keyframes y%d{0%%,%.2f%%{opacity:0;transform:scale(.7)}%.2f%%{opacity:1;transform:scale(1.25)}%.2f%%,%s}"
+                   % (j, j, j, pc(p), pc(p + .2), pc(p + .4), keep % (pc(hold), "scale(1)", pc(fade), "scale(1)")))
+        css.append(".r%d{animation-name:r%d;animation-timing-function:ease-out}@keyframes r%d{0%%,%.2f%%{opacity:0;transform:scale(1)}%.2f%%{opacity:.9;transform:scale(1.05)}%.2f%%,100%%{opacity:0;transform:scale(2.3)}}"
+                   % (j, j, j, pc(p + .1), pc(p + .2), pc(p + 1.6)))
+    for i, a in enumerate(f_at):
+        css.append(".f%d{animation-name:f%d}@keyframes f%d{0%%,%.2f%%{opacity:0;transform:translateY(10px)}%.2f%%,%s}"
+                   % (i, i, i, pc(a), pc(a + .4), keep % (pc(hold), "translateY(0)", pc(fade), "translateY(0)")))
     # no motion: the final state (every envelope, the interviews lit, all three figures)
     css.append("@media (prefers-reduced-motion: reduce){*{animation:none!important}}")
 
