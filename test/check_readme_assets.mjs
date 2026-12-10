@@ -81,28 +81,42 @@ for (const f of ['hero', 'applications', 'route', 'run', 'pack']) {
   const block = readme.slice(readme.indexOf('<img src="assets/readme/applications.svg"'), readme.indexOf('## Quick start'));
   ok(!/\bUK\b|repl(y|ies)/i.test(block), 'the README line and alt text say nothing of the UK or replies');
 }
-// where interviews light up: a fixed spread on the 11 x 3 grid, row 2 col 4 first, then row 2 col 8 and
-// row 1 col 6; other grid sizes use the same places scaled; the built diagram lights the first ones in that order
+// where interviews light up: the first at row 2 col 4 of the 11 x 3 grid (the same relative spot in
+// bigger grids); the rest scattered by the golden-ratio spread: no repeats, none beside another in its row, never
+// three in a line, the same on every build
 {
   const py = `import sys,json;sys.path.insert(0,sys.argv[1]);import build_svgs as b
 out={}
-for n,k in ((33,1),(33,3),(33,5),(33,7),(80,3),(150,3)):
-  c,r,_=b.envelope_grid(n);out['%d_%d'%(n,k)]=[[i//c+1,i%c+1] for i in b.interview_slots(n,c,r,k)]
+for n,k in ((33,1),(33,3),(33,5),(33,7),(80,1),(80,5),(150,1),(150,12)):
+  c,r,_=b.envelope_grid(n);out['%d_%d'%(n,k)]={'cols':c,'rows':r,'cells':[[i//c+1,i%c+1] for i in b.interview_slots(n,c,r,k)]}
 print(json.dumps(out))`;
   const { execFileSync } = await import('node:child_process');
   const got = JSON.parse(execFileSync('python3', ['-c', py, dir]).toString());
+  const again = JSON.parse(execFileSync('python3', ['-c', py, dir]).toString());
   const s = x => JSON.stringify(x);
-  ok(s(got['33_1']) === s([[2, 4]]), `1 interview on 33 envelopes: row 2 col 4 (got ${s(got['33_1'])})`);
-  ok(s(got['33_3']) === s([[2, 4], [2, 8], [1, 6]]), `3 interviews: row 2 col 4, row 2 col 8, row 1 col 6 (got ${s(got['33_3'])})`);
-  ok(s(got['33_5']) === s([[2, 4], [2, 8], [1, 6], [3, 2], [3, 10]]), `5 interviews: then row 3 col 2 and row 3 col 10 (got ${s(got['33_5'])})`);
-  ok(got['33_7'].length === 7 && new Set(got['33_7'].map(s)).size === 7, '7 interviews: two more, all different');
-  ok(got['80_3'].length === 3 && got['150_3'].length === 3, '80 and 150 envelopes take the same spread');
+  ok(s(got['33_1'].cells) === s([[2, 4]]), `1 interview on 33 envelopes: row 2 col 4 (got ${s(got['33_1'].cells)})`);
+  for (const [n, k] of [[80, 1], [150, 1]]) {
+    const g = got[`${n}_${k}`];
+    ok(s(g.cells) === s([[Math.floor((g.rows - 1) / 2) + 1, Math.round(0.3 * (g.cols - 1)) + 1]]), `1 interview on ${n} envelopes: the middle row, about 30% across (got ${s(g.cells)})`);
+  }
+  for (const key of ['33_3', '33_5', '33_7', '80_5', '150_12']) {
+    const c = got[key].cells, k = +key.split('_')[1];
+    const lit = new Set(c.map(s));
+    const has = (r, q) => lit.has(s([r, q]));
+    ok(c.length === k && lit.size === k, `${key.replace('_', ' envelopes, ')} interviews: all different`);
+    ok(s(c[0]) === s(got[key.split('_')[0] + '_1'].cells[0]), `${key}: the first stays on its spot`);
+    ok(!c.some(([r, q]) => has(r, q + 1)), `${key}: no two side by side in a row`);
+    ok(!c.some(([r, q]) => [[0, 1], [1, 0], [1, 1], [1, -1]].some(([dr, dq]) => has(r + dr, q + dq) && has(r + 2 * dr, q + 2 * dq))), `${key}: never three in a line`);
+    const rowsUsed = new Set(c.map(x => x[0])).size;
+    ok(k < 3 || rowsUsed >= 2, `${key}: scattered over more than one row`);
+    ok(s(c) === s(again[key].cells), `${key}: the same on every build`);
+  }
   const t = fs.readFileSync(path.join(dir, 'applications.svg'), 'utf8');
   const env = [...t.matchAll(/<use href="#env" transform="translate\(([\d.]+) ([\d.]+)\)/g)].map(m => `${m[1]} ${m[2]}`);
   const lit = [...t.matchAll(/<use href="#lit" transform="translate\(([\d.]+) ([\d.]+)\)/g)].map(m => `${m[1]} ${m[2]}`);
   const cols = new Set(env.map(e => e.split(' ')[0])).size;
   const want = JSON.parse(execFileSync('python3', ['-c', `import sys;sys.path.insert(0,sys.argv[1]);import build_svgs as b;n=${env.length};c,r,_=b.envelope_grid(n);print(b.interview_slots(n,c,r,${lit.length}))`, dir]).toString());
-  ok(cols && lit.every((p, j) => p === env[want[j]]), 'applications.svg lights the interview envelopes in the spread order');
+  ok(cols && lit.every((p, j) => p === env[want[j]]), 'applications.svg lights the interview envelopes in the builder\'s order');
 }
 const gif = path.join(dir, 'scout_loop.gif');
 ok(fs.existsSync(gif) && fs.statSync(gif).size < 400 * 1024, 'scout_loop.gif exists and is under 400 KB');

@@ -429,26 +429,45 @@ def envelope_grid(n, gw=1100, gh=212, gap=.25):
     return cols, rows, min(ew, 96)
 
 
-# Where interviews light up: a fixed spread, the same every build. On the 11 x 3 grid: row 2 col 4,
-# row 2 col 8, row 1 col 6, row 3 col 2, row 3 col 10 (rows and columns counted from 1), then the nearest free envelopes
-# to the middle of the grid. Other grids use the same places scaled: the column as a share of the width, and the
-# middle row with the rows just above and below it.
-SPREAD = ((0, 0.3), (0, 0.7), (-1, 0.5), (1, 0.1), (1, 0.9))
-
-
+# Where interviews light up. The first is the middle row, about 30% across (row 2, column 4 of the
+# 11 x 3 grid). The rest are scattered by the golden-ratio spread the diagram used before: envelope
+# int(((j * 0.618034) + 0.31) % 1 * n) for j = 0, 1, 2 ..., skipping one already lit, one beside a lit envelope in its
+# row, and one that would make three in a line (across, down or diagonal). The same order on every build.
 def interview_slots(n, cols, rows, count):
     """Envelope indexes (0-based, row by row) for count interviews, in the order they light up."""
     count = min(max(count, 0), n)
-    mid = (rows - 1) // 2
-    out = []
-    for dr, f in SPREAD:
-        r, c = mid + dr, int(round(f * (cols - 1)))
-        i = r * cols + c
-        if 0 <= r < rows and i < n and i not in out:
-            out.append(i)
-    cy, cx = mid, (cols - 1) / 2.0
-    rest = sorted((i for i in range(n) if i not in out), key=lambda i: ((i // cols - cy) ** 2 + (i % cols - cx) ** 2, i))
-    return (out + rest)[:count]
+    if not count:
+        return []
+    rc = lambda i: divmod(i, cols)
+    first = min(((rows - 1) // 2) * cols + int(.3 * (cols - 1) + .5), n - 1)   # half rounds up
+    out = [first]
+
+    def fits(i, strict):
+        if i in out:
+            return False
+        if not strict:
+            return True
+        r, c = rc(i)
+        lit = set(rc(x) for x in out)
+        if (r, c - 1) in lit or (r, c + 1) in lit:
+            return False
+        for dr, dc in ((0, 1), (1, 0), (1, 1), (1, -1)):   # three in a line: this one at either end or in the middle
+            for k in (-2, -1, 0):
+                cells = [(r + (k + t) * dr, c + (k + t) * dc) for t in range(3)]
+                if all(x == (r, c) or x in lit for x in cells):
+                    return False
+        return True
+
+    for strict in (True, False):   # a crowded grid drops the spacing rules rather than repeat an envelope
+        j = 0
+        while len(out) < count and j < 50 * n:
+            i = int(((j * 0.618034) + 0.31) % 1 * n)
+            if fits(i, strict):
+                out.append(i)
+            j += 1
+        if len(out) < count and not strict:
+            out += [i for i in range(n) if i not in out][:count - len(out)]
+    return out
 
 
 def applications(tailored, interviews, tracked):
