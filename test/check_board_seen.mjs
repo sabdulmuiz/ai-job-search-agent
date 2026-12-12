@@ -6,6 +6,7 @@ const read = f => fs.readFileSync(new URL('../src/nodes/' + f, import.meta.url),
 const one = j => ({ first: () => ({ json: j }), all: () => [{ json: j }] });
 const FixedDate = class extends Date { static now() { return Date.parse('2026-11-14T08:00:00Z'); } };   // the run's start is the test's own day, not today
 const C = new Function('$input', '$execution', '$now', '$', 'Date', read('config.js'))(one({ mode: 'live' }), { mode: 'production' }, { toFormat: () => '2026-11-14', toMillis: () => Date.now() }, () => one({ mode: 'live' }), FixedDate)[0].json;
+C.uk_job_code = { ...C.uk_job_code, enabled: true, new_entrant: true };   // the public copy ships the UK job code check off
 const code = read('board_check.js').replace('//@helpers', read('_helpers.js')).replace('//@careers', read('_careers.js'));
 const AsyncFn = Object.getPrototypeOf(async function () {}).constructor;   // n8n runs a Code node as an async function
 let fails = 0;

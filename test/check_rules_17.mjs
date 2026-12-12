@@ -8,6 +8,7 @@ const NOW = Date.parse('2026-12-03T10:00:00Z');
 const one = j => ({ first: () => ({ json: j }), all: () => [{ json: j }] });
 const $now = { toFormat: () => '2026-12-03', toMillis: () => NOW, toISO: () => new Date(NOW).toISOString() };
 const C = new Function('$input', '$execution', '$now', '$', 'Date', read('config.js'))(one({ mode: 'live' }), { mode: 'production' }, $now, () => one({}), Date)[0].json;
+C.uk_job_code = { ...C.uk_job_code, enabled: true, new_entrant: true };   // the public copy ships the UK job code check off
 C.today = '2026-12-03'; C.started_ms = NOW;
 let fails = 0;
 const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAIL ') + msg); if (!cond) fails++; };
@@ -38,8 +39,8 @@ ok(H.salesTrackHold('SALES', 'UK') === 'SALES track: Gulf only.' && H.salesTrack
   'salesTrackHold: SALES in the UK, Ireland, the Netherlands, Remote and Pakistan is held');
 ok(!H.salesTrackHold('SALES', 'UAE') && !H.salesTrackHold('SALES', 'Saudi Arabia') && !H.salesTrackHold('SALES', 'Qatar') && !H.salesTrackHold('GTM', 'UK'), 'salesTrackHold: SALES in UAE, Saudi Arabia and Qatar, and any other track anywhere, is kept');
 const pr = o => ({ status: 'Shortlisted', applied: '', tier: 'A', fit: 92, market: 'UK', sponsor: 'yes', track: 'SALES', company: 'Brightwave', role: 'Account Executive', notes: '', posted: 46358, ...o });
-ok(H.pickWhy(pr({}), 46359) === 'sales outside gulf' && H.pickWhy(pr({ market: 'UAE' }), 46359) === '' && H.pickWhy(pr({ track: 'GTM', role: 'RevOps Analyst' }), 46359) === '', 'pickWhy: a UK SALES row is never a pick; a UAE SALES row and a UK GTM row can be');
-ok(/salesTrackHold\(track, job_market\)/.test(read('filter_postings.js')) && /salesTrackHold\(track, market\)/.test(read('intake.js')), 'Filter Postings and Intake (role-first) hold SALES outside the Gulf');
+ok(H.pickWhy(pr({}), 46359) === 'sales outside gulf' && H.pickWhy(pr({ market: 'UAE' }), 46359) === '' && H.pickWhy(pr({ track: 'GTM', role: 'RevOps Analyst', uk_level: 'Likely RQF 6', uk_check: 'two checks 2026-12-12: 2431 / 2431 (two checks agree)', uk_code: '2431', uk_lane: 'Professional' }), 46359) === '', 'pickWhy: a UK SALES row is never a pick; a UAE SALES row and a UK GTM row can be');
+ok(/salesTrackHold\(track, job_market, p\.title\)/.test(read('filter_postings.js')) && /salesTrackHold\(track, market, d\.title\)/.test(read('intake.js')), 'Filter Postings and Intake (role-first) hold SALES outside the Gulf');
 
 // ---- 4. Shortlisted rows for the planner ----
 const rows = [

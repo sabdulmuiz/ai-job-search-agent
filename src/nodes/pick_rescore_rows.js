@@ -15,7 +15,7 @@ const minC = Number(DP.jd_min_chars || 600), today = xlDate(CFG.today);
 const dayOf = v => { const ms = toMs(v); return Number.isFinite(ms) ? Math.floor((ms - XL_EPOCH) / 86400000) : 0; };
 const targets = new Map(readRows('Read Target Companies').map(t => [normName(cellOf(t, 'Company')), t]));
 const failedRecently = id => { const d = (PTK.fails || {})['id:' + id]; return d && Date.parse(CFG.today + 'T00:00:00Z') - Date.parse(d + 'T00:00:00Z') < Number(R.retry_days || 3) * 86400000; };
-const rows = [];
+const rows = [], ukQueued = [];
 for (const r of readRows('Read Pipeline')) {
   const id = String(cellOf(r, 'ID')), link = cellOf(r, 'Job Link'), t = targets.get(normName(cellOf(r, 'Company'))) || {};
   const has = (PTK.lens['id:' + id] || 0) >= minC || (!!link && (PTK.lens['link:' + canonUrl(link)] || 0) >= minC);
@@ -26,19 +26,23 @@ for (const r of readRows('Read Pipeline')) {
   if (fitSetByMe(cellOf(r, 'Notes'))) continue;   // the user set this row's fit himself
   if (!inFocus(row.market)) continue;   // a focused run re-scores that market's candidates only
   if (!has && pickWhy(row, today, DP.fill_min_fit) === 'no job text' && !failedRecently(id)) rows.push(row);
+  // a UK Shortlisted row with no UK label whose text the posting-text queue brought in: scored again from
+  // that text (the UK job code check runs with it), at most text_queue.uk_queue_max a run
+  else if (ukMarket(row.market) && lc(clean(row.status)) === 'shortlisted' && !clean(row.applied) && !clean(cellOf(r, 'UK Skill Level'))
+    && (PTK.queued || {})[id] && !failedRecently(id) && ukQueued.length < Number((DP.text_queue || {}).uk_queue_max ?? 6)) ukQueued.push({ ...row, queued_text: PTK.queued[id] });
 }
 rows.sort(pickOrder);
-if (!rows.length) return none({ why: 'no candidate without text' });
+if (!rows.length && !ukQueued.length) return none({ why: 'no candidate without text' });
 const GB = groqBudget();
 if (GB.over) return none({ why: `Groq past ${fmtN(GB.stop)} today`, waiting: rows.length });
 const get = careersGet(o => this.helpers.httpRequest(o));
 const out = [], max = Number(R.max || 4);
-for (const r of rows.slice(0, max)) {
+for (const r of [...rows.slice(0, max), ...ukQueued]) {
   const pr = { id: r.id, company: r.company, role: r.role, fit_old: r.fit, tier_old: r.tier, link: r.link };
-  const url = [r.link, r.apply].map(clean).find(u => /^https?:\/\//i.test(u) && !/linkedin\.com/i.test(u));
+  const url = r.queued_text ? 'queued' : [r.link, r.apply].map(clean).find(u => /^https?:\/\//i.test(u) && !/linkedin\.com/i.test(u));
   if (!url) { out.push({ json: { rescore: false, pick_rescore: { ...pr, ok: false, stage: 'fetch', why: 'only a LinkedIn link (not read)' } } }); continue; }
-  let text = '', p = { platform: 'page', title: '' };
-  try {
+  let text = r.queued_text ? stripHtml(r.queued_text) : '', p = { platform: 'page', title: '' };
+  if (!r.queued_text) try {
     const html = String(await get(url, { text: true }));
     const jp = csJsonLd(html);
     if (jp) { csFromLd(jp, p); text = String(p.description || ''); }

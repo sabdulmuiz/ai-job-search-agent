@@ -16,8 +16,8 @@ const TC = (Company, Market, Status, more = {}) => ({ Company, Market, Status, '
 const SPONSOR_DIR = os.homedir() + '/.n8n-files/job-agent-test';
 fs.rmSync(SPONSOR_DIR, { recursive: true, force: true });
 fs.mkdirSync(SPONSOR_DIR, { recursive: true });
-fs.writeFileSync(SPONSOR_DIR + '/sponsor_shortlist.json', JSON.stringify({ source: 'test shortlist', tier_a: ['Kingsway Data Limited'],
-  step4: { 'Kingsway Data Limited': ['Pass', 'Active', '00000001'], 'Mersey Insights Ltd': ['Pass', 'Active', '00000002'] } }));
+fs.writeFileSync(SPONSOR_DIR + '/sponsor_shortlist.json', JSON.stringify({ source: 'test shortlist', tier_a: ['Kingsway Data Limited', 'Camden Automation Limited'],
+  step4: { 'Kingsway Data Limited': ['Pass', 'Active', '00000001'], 'Mersey Insights Ltd': ['Pass', 'Active', '00000002'], 'Camden Automation Limited': ['Pass', 'Active', '00000003'] } }));
 // a saved pick_texts.json (one unrelated entry), so the picks know which rows have text
 fs.writeFileSync(SPONSOR_DIR + '/pick_texts.json', JSON.stringify({ 'id:999': { jd: 'x'.repeat(800), date: '2026-11-01', company: 'Elsewhere', role: 'Analyst' } }));
 const fixtures = {
@@ -50,6 +50,8 @@ const fixtures = {
     // UK sponsor check: Kingsway Data is a Tier A shortlist name; Mersey Insights has two register names (Check);
     // Brent Sales Co is not on the register (not researched); Old Bank Co was Yes and is now B-rated (licence lost)
     TC('Kingsway Data', 'UK', 'To research', { 'Careers Page': 'https://boards.greenhouse.io/kingswaydata', 'Website Domain': 'kingsway.example' }),
+    // a core-lane role (GTM Engineer), a role whose duties are medium-skilled, and a marketing executive title
+    TC('Camden Automation', 'UK', 'To research', { 'Track Fit': 'GTM, BA', 'Careers Page': 'https://boards.greenhouse.io/camdenautomation', 'Website Domain': 'camden-automation.example' }),
     TC('Mersey Insights', 'UK', 'To research', { 'Careers Page': 'https://boards.greenhouse.io/merseyinsights', 'Website Domain': 'mersey.example' }),
     TC('Brent Sales Co', 'UK', 'To research', { 'Website Domain': 'brent.example' }),
     TC('Old Bank Co', 'UK', 'Researched', { 'Website Domain': 'oldbank.example', 'Hires Expats / Sponsors?': 'Yes', 'Last Researched': serial(3) })
@@ -102,7 +104,9 @@ for (const n of wf.nodes) {
     s = s.replace(/greenhouse: '[^']+'/, `greenhouse: '${M}/gh'`).replace(/lever: '[^']+'/, `lever: '${M}/lever'`)
       .replace(/ashby: '[^']+'/, `ashby: '${M}/ashby'`).replace(/workable: '[^']+'/, `workable: '${M}/workable'`).replace(/smartrecruiters: '[^']+'/, `smartrecruiters: '${M}/sr'`).replace(/linkedin_jobs: '[^']+'/, `linkedin_jobs: '${M}/li'`).replace(/pinpoint: '[^']+'/, `pinpoint: '${M}/pinpoint/{slug}'`)
       .replace(/n8n_api: '[^']+'/, `n8n_api: '${M}/n8napi'`).replace(/graph: '[^']+'/, `graph: '${M}/graph'`).replace(/serper: '[^']+'/, `serper: '${M}/serper'`).replace(/hunter: '[^']+'/, `hunter: '${M}/hunter'`)
-      .replace(/base_url: '[^']+'/g, `base_url: '${M}/llm'`).replace('daily_company_cap: 20,', 'daily_company_cap: ' + (process.env.E2E_CAP || 23) + ',').replace(/hunter_daily_cap: \d+/, 'hunter_daily_cap: 8')
+      .replace(/base_url: '[^']+'/g, `base_url: '${M}/llm'`).replace(/uk_job_code: \{\n    enabled: false,/, 'uk_job_code: {\n    enabled: true,').replace(/new_entrant: false, /, 'new_entrant: true, ')   // the public copy ships the UK job code check off
+      .replace('daily_company_cap: 20,', 'daily_company_cap: ' + (process.env.E2E_CAP || 24) + ',').replace(/hunter_daily_cap: \d+/, 'hunter_daily_cap: 8')
+      .replace("daily_cap: 1,                 // roles per run", 'daily_cap: 2,   // 12 Dec: Camden Automation (UK job code fixture) ranks first; its free Email Count shows no wanted team, so Oryx Data keeps the backup search')
       .replace('pause_seconds: 8', 'pause_seconds: 1').replace('trust_first_seen_dates: false', 'trust_first_seen_dates: true')   // the Kestrel Pay (Pinpoint) fixtures test other rules; the date-unknown hold has its own unit test
       .replace('max_companies_per_run: 3', 'max_companies_per_run: 4').replace('tpm: 8000', 'tpm: 0').replace('retry_waits: [15, 30, 60]', 'retry_waits: [0, 0, 0]').replace('manual_runs_live: false', `manual_runs_live: ${mode === 'live'}`)
       .replace('dream_targets: [],', "dream_targets: ['Kestrel Pay'],")

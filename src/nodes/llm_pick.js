@@ -17,13 +17,13 @@ if (!p.seed || req.seed == null) delete req.seed;   // only slots that accept a 
 // discovery about 2,000), and the time since this slot last answered counts towards the wait (the minute's tokens refill
 // while the run fetches boards, searches and pauses between companies).
 const nPost = Array.isArray(s.postings) ? Math.max(1, s.postings.length) : 1;
-const est = Math.ceil(JSON.stringify(req.messages || []).length / 4) + ({ score: 300 + 450 * nPost, draft: 500, discover: 2200 }['__STEP__'] || 1000);
+const est = Math.ceil(JSON.stringify(req.messages || []).length / 4) + ({ score: 300 + 450 * nPost, draft: 500, discover: 2200, uk_check: 400 * nPost }['__STEP__'] || 1000);
 const paceS = p.tpm ? Math.ceil(est / (p.tpm * (p.pace || 1)) * 60) : 0;
 // The calls of the last minute on this slot (any step) and their real tokens: the wait is the shortest that keeps the last
 // minute's tokens plus this call's estimate within pace x tpm (a sliding minute).
 const now = Date.now(), seen = new Map();
 const hists = [s.llm_hist || []];
-for (const n of ['Check Score Reply', 'Check Draft Reply', 'Check Discover Reply', 'Check Rescore Reply']) { try { hists.push(($(n).last().json || {}).llm_hist || []); } catch (e) {} }
+for (const n of ['Check Score Reply', 'Check Draft Reply', 'Check Discover Reply', 'Check Rescore Reply', 'Check UK Check Reply', 'Check UK Recheck Reply']) { try { hists.push(($(n).last().json || {}).llm_hist || []); } catch (e) {} }
 for (const h of hists.flat()) if (h && h.slot === slot && now - h.t < 60000) seen.set(h.t, h);
 const hist = [...seen.values()].sort((a, b) => a.t - b.t);
 const budget = p.tpm ? p.tpm * (p.pace || 1) : Infinity;

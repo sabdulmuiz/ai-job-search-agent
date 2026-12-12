@@ -7,6 +7,7 @@ const NOW = Date.parse('2026-11-18T07:45:00Z');
 const one = j => ({ first: () => ({ json: j }), all: () => [{ json: j }] });
 const $now = { toFormat: () => '2026-11-18', toMillis: () => NOW, toISO: () => new Date(NOW).toISOString() };
 const C = new Function('$input', '$execution', '$now', '$', 'Date', read('config.js'))(one({ mode: 'live' }), { mode: 'production' }, $now, () => one({}), Date)[0].json;
+C.uk_job_code = { ...C.uk_job_code, enabled: false };   // these rows test the other pick rules; test/check_uk_job_code.mjs covers the UK job code check
 C.started_ms = NOW; C.today = '2026-11-18'; C.dry_run = false;
 const items = arr => ({ first: () => ({ json: arr[0] }), all: () => arr.map(j => ({ json: j })) });
 const H = new Function('$', read('_helpers.js') + '\nreturn { dailyPicks, pickMark, pickBase, pickRankOf, packPath, xlDate, openCheckQueue, closedWording, contactNoTitle };')(n => { if (n === 'Config') return one(C); throw new Error('node not run: ' + n); });
@@ -126,7 +127,8 @@ ok(H.contactNoTitle("Let's talk about AI in recruiting ⚡️") && !H.contactNoT
   ok(by(52).jd === '' && by(52).jd_short === true && by(71).jd_short === false, 'a pick with no text anywhere is marked jd_short (the pack task reads the job page)');
   ok(out[1].json.path === '/tmp/agent-files/pick_texts.json' && kept['id:71'] && kept['id:50'] && !kept['id:9'], 'pick_texts.json keeps today\'s picks and drops entries older than jd_keep_days');
   const out2 = await run(null);
-  ok(out2.length === 2 && JSON.parse(Buffer.from(out2[0].binary.data.data, 'base64').toString('utf8')).picks.find(p => p.id === 52).jd_short, 'no store yet: the picks file is still written');
+  ok(out2.length === 3 && JSON.parse(Buffer.from(out2[0].binary.data.data, 'base64').toString('utf8')).picks.find(p => p.id === 52).jd_short, 'no store yet: the picks file is still written');
+ok(out2[2].json.path === '/tmp/agent-files/text_queue.json' && Array.isArray(JSON.parse(Buffer.from(out2[2].binary.data.data, 'base64').toString('utf8')).rows), '12 Dec (1b): the posting-text queue file is written beside them');
 }
 console.log(fails ? `FAILED: ${fails}` : 'ALL PASSED');
 process.exit(fails ? 1 : 0);

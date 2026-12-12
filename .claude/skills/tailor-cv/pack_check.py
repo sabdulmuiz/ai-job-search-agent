@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Pack check (6 Dec 2026): one pack folder before it is handed over.
 
-Usage: python3 pack_check.py <pack folder> --cv <cv.tex> [--title "<job title>"] [--site <site.txt>] [--fix-counts] [--json]
+Usage: python3 pack_check.py <pack folder> --cv <cv.tex> [--title "<job title>"] [--market <market>] [--site <site.txt>] [--fix-counts] [--json]
 
 Checks:
   answers.md   four sections: Why this company, Why this role, About you, Project example. Each has its text, a
@@ -12,6 +12,10 @@ Checks:
   personal     every finished note in outreach.md (a "Hi <Name>," message with no [placeholders]) opens with something about
                this person or this role: with the names, the company, the role title and the contact's title taken out, the
                opening sentence must keep a word beyond the template's own (outreach rule 11, "personal every time").
+  grade        no "Distinction" in the CV, answers.md or cover_letter.md: the MSc grade is Merit (11 Dec 2026). Packs are built
+               only for roles not yet applied to; packs of applied roles are records and are not re-checked.
+  phone        answers.md and cover_letter.md carry only the market's phone from profile.md's "Phone rule": a UK pack never the
+               other number, any other pack never the UK number (11 Dec 2026). The market is the CV's "% Market:" line or --market.
   PDF text     the CV's PDF (its "% PDF:" line) read back: exactly one page; every date range uses a plain hyphen; the name,
                phone and email (and a LinkedIn line, if the header has one) each come out whole on one line; the section
                order is Summary, [Projects], Professional Experience, [Projects], Skills, Education; no unmapped character.
@@ -231,14 +235,57 @@ def pdf_text_check(pdf, tex):
 
 
 # ---------------------------------------------------------------- main
+# ---------------------------------------------------------------- 11 Dec 2026: MSc grade and phone by market
+def profile_text(*starts):
+    for s in starts:
+        if not s:
+            continue
+        for d in [s.resolve()] + list(s.resolve().parents)[:5]:
+            for f in (d / "profile.md", d / "cv" / "profile.md"):
+                if f.exists():
+                    return f.read_text(encoding="utf-8")
+    return ""
+
+
+def market_of(cv, market):
+    if market:
+        return market
+    if cv and cv.exists():
+        m = re.search(r"^%\s*Market:\s*(.+?)\s*$", cv.read_text(encoding="utf-8"), re.M | re.I)
+        return m.group(1) if m else ""
+    return ""
+
+
+def grade_phone_check(files, market, prof):
+    out = []
+    for f in files:
+        txt = f.read_text(encoding="utf-8", errors="replace")
+        if f.suffix == ".tex":
+            txt = "\n".join(l for l in txt.splitlines() if not l.lstrip().startswith("%"))
+        hits = re.findall(r"[^\n]{0,40}\bdistinction\b[^\n]{0,20}", txt, re.I)
+        out.append((f'MSc grade Merit: {f.name} has no "Distinction"', not hits, "; ".join(h.strip() for h in hits[:3])))
+    ph = cc.rule_of(prof, "Phone rule") if prof else {}
+    if market and ph:
+        uk = market.strip().lower() in ("uk", "united kingdom", "gb", "great britain", "england")
+        bad = ph.get("all other roles" if uk else "uk roles", "")
+        dig = lambda x: re.sub(r"\D", "", x)
+        for f in files:
+            if f.suffix == ".tex" or not bad:
+                continue
+            found = dig(bad) in dig(f.read_text(encoding="utf-8", errors="replace"))
+            out.append((f"phone for {market}: {f.name} has no {bad}", not found, f"write {ph.get('uk roles' if uk else 'all other roles', '')}"))
+    return out
+
+
 def main(argv):
-    pack, cv, title, sites, fix, as_json = None, None, "", [], False, False
+    pack, cv, title, sites, fix, as_json, market = None, None, "", [], False, False, ""
     i = 0
     while i < len(argv):
         a = argv[i]
         if a == "--cv": cv = pathlib.Path(argv[i + 1]); i += 2; continue
         if a == "--title": title = argv[i + 1]; i += 2; continue
         if a == "--site": sites.append(argv[i + 1]); i += 2; continue
+        if a == "--market": market = argv[i + 1]; i += 2; continue
         if a == "--fix-counts": fix = True; i += 1; continue
         if a == "--json": as_json = True; i += 1; continue
         pack = pathlib.Path(a); i += 1
@@ -252,6 +299,8 @@ def main(argv):
     results += r
     results += letter_check(pack / "cover_letter.md")
     results += personal_check(pack / "outreach.md")
+    gp = [f for f in (cv, pack / "answers.md", pack / "cover_letter.md") if f and f.exists()]
+    results += grade_phone_check(gp, market_of(cv, market), profile_text(cv, pack))
     jd = pack / "job_description.txt"
     files = [f for f in (pack / "answers.md", pack / "cover_letter.md", pack / "outreach.md") if f.exists()]
     if cv:

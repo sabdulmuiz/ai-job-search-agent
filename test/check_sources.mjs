@@ -82,12 +82,12 @@ const usage = (usd, start = '2026-11-15T00:00:00.000Z') => ({ data: { usageCycle
 const plan = async (state, usd, runs = []) => (await run('sources_plan.js', { __state: state, 'Apify Usage': [usage(usd)], 'Apify Run List': [{ data: { items: runs } }] }))[0].plan;
 const p1 = await plan({}, 0.2);
 const liRuns = p1.apify.filter(a => a.kind === 'li');
-ok(p1.mail.length === 5 && /from%2FemailAddress%2Faddress%20eq%20'jobalerts-noreply%40linkedin.com'/.test(p1.mail[0].url) && /\$search=/.test((p1.mail.find(m => m.sender === 'Bayt') || {}).url || ''),
+ok(p1.mail.length === 6 && /from%2FemailAddress%2Faddress%20eq%20'jobalerts-noreply%40linkedin.com'/.test(p1.mail[0].url) && /\$search=/.test((p1.mail.find(m => m.sender === 'Bayt') || {}).url || ''),
   'alert emails: one search per sender over every folder; Bayt: any sender at bayt.com');
-ok(liRuns.length === 2 && liRuns.reduce((n, r) => n + r.input.startUrls.length, 0) === 19 && liRuns[0].actor === 'alfalfa~linkedin-jobs-scraper' && liRuns[0].input.titleInclude.includes('revenue operations')
-  && liRuns.every(r => r.input.maxJobs * r.input.startUrls.length * 0.0003 <= 0.17), 'Apify LinkedIn: all 19 live alert searches (two runs; Sales2 UK retired 4 Dec), titles on your tracks, within the day\'s share of $2.50');
+ok(liRuns.length === 2 && liRuns.reduce((n, r) => n + r.input.startUrls.length, 0) === 21 && liRuns[0].actor === 'alfalfa~linkedin-jobs-scraper' && liRuns[0].input.titleInclude.includes('revenue operations')
+  && liRuns.every(r => r.input.maxJobs * r.input.startUrls.length * 0.0003 <= 0.17), 'Apify LinkedIn: all 21 live alert searches (two runs; Sales2 UK retired 4 Dec; 12 Dec 2026: four UK job code searches, G13 and B15 Gulf only), titles on your tracks, within the day\'s share of $2.50');
 ok(p1.apify.filter(a => a.kind === 'indeed').length === 2 && ['UK', 'UAE', 'Saudi Arabia'].includes(p1.apify.find(a => a.kind === 'indeed').market) && p1.apify.find(a => a.kind === 'indeed').input.incrementalMode === false
-  && p1.apify.find(a => a.kind === 'indeed').input.postedDays === 3 && (q => q.length === (p1.apify.find(a => a.kind === 'indeed').market === 'UK' ? 11 : 13))(JSON.parse(p1.apify.find(a => a.kind === 'indeed').input.query)),
+  && p1.apify.find(a => a.kind === 'indeed').input.postedDays === 3 && (q => q.length === (p1.apify.find(a => a.kind === 'indeed').market === 'UK' ? C.sources.apify.indeed.uk_queries.length : 13))(JSON.parse(p1.apify.find(a => a.kind === 'indeed').input.query)),
   'Apify Indeed: two countries a run (UK, UAE, Saudi Arabia in turn), 3 days, incremental mode off (5 Dec 2026), several queries');
 ok(p1.jsearch.length === 6 && p1.jsearch.filter(j => j.country === 'gb').length === 5 && /\/search-v2\?query=.*country=gb&language=en&date_posted=today/.test(p1.jsearch[0].url), 'JSearch: six a day (five UK, one Gulf; 5 Dec 2026), country set, English, today');
 ok(p1.li.search_left === 12 && p1.li.job_left === 20, 'LinkedIn: 12 search pages and 20 job pages a day');
@@ -134,6 +134,17 @@ const lotus = sp.merged.find(m => m.company === 'Lotus Trading'), gulf = sp.merg
 ok(lotus && !lotus.description && sp.stats.pages_blocked.includes('pk.indeed.com') && gulf.description.length > 300 && gulf.date_source === 'gulftalent.datePosted (schema.org)',
   'pages: Indeed blocked (not retried), GulfTalent read from its page (text and date)');
 ok(jun && jun.date_trusted && jun.date_ms === Date.parse('2026-11-13') && sp.jsRemaining === 150, "JSearch: the role's own page gives the date (never JSearch's); requests left read from RapidAPI");
+
+// Found By names the Apify search (UKCoreLDN, UKCore, UKPro, UKPro2) from the item's start URL
+{
+  const PS = { ...p1, mail: [], jsearch: [], apify: [{ kind: 'li', label: 'UKCoreLDN UK, UKCore UK', searches: [{ url: 'https://www.linkedin.com/jobs/search/?keywords=GTM%20Engineer&location=London', name: 'UKCoreLDN' },
+    { url: 'https://www.linkedin.com/jobs/search/?keywords=GTM%20Engineer&location=United%20Kingdom', name: 'UKCore' }] }] };
+  const spn = (await run('sources_postings.js', { 'Plan Sources': [{ plan: PS }], 'Read Alert Mail': [], JSearch: [],
+    'Run Apify': [{ statusCode: 200, body: [{ id: '4100000077', inputUrl: 'https://www.linkedin.com/jobs/search/?keywords=GTM Engineer&location=United Kingdom', title: 'GTM Engineer', companyName: 'Glasswing Analytics',
+      location: 'Manchester, England, United Kingdom', postedAgo: '3 hours ago', descriptionText: 'Build our go-to-market systems. '.repeat(20), applyUrl: '' }] }] }, [{}], pageHttp))[0];
+  const gw = spn.merged.find(m => m.company === 'Glasswing Analytics');
+  ok(gw && gw.found_by.join() === 'Apify LinkedIn (UKCore)', 'Found By: the Apify search that found the role is named (UKCore), matched on its start URL');
+}
 
 // ---- LinkedIn Pages: search, job pages, the stop rule, Apify details for the rest ----
 const LIP = fs.readFileSync(new URL('./fixtures/linkedin_job_page.html', import.meta.url), 'utf8');
@@ -245,7 +256,7 @@ ok(rdd.length === 2 && filled.description.length > 300 && !filled.alert_only && 
 { // Intake's role-first block and the wiring
   const I = read('intake.js'), Bd = read('../build.mjs');
   ok(/max_scored/.test(I) && /'not scored'/.test(I) && /srcPriority/.test(I) && /Not scored today/i.test(I), 'Intake ranks source roles, scores the top max_scored and holds the rest as "Not scored today"');
-  ok(/link\('Intake', 'Role Details'\)/.test(Bd) && /link\('Role Details Done', 'Any Pending\?'\)/.test(Bd) && /link\('Role First\?', 'Role-first Posters', 0\)/.test(Bd) && /link\('Score & Gates', 'Role-first Contact\?'\)/.test(Bd),
+  ok(/link\('Intake', 'Role Details'\)/.test(Bd) && /link\('Role Details Done', 'Any Pending\?'\)/.test(Bd) && /link\('Role First\?', 'Role-first Posters', 0\)/.test(Bd) && /link\('UK Second Check\?', 'Role-first Contact\?', 1\)/.test(Bd) && /link\('UK Check Gates', 'Role-first Contact\?'\)/.test(Bd),
     'wiring: details after Intake; posters before scoring; one capped search after it');
   ok(C.sources.role_first.max_scored === 18 && C.sources.role_first.contact_serper_cap === 10 && C.sources.linkedin.job_pages === 20, 'Config: 18 scored, 10 contact searches, 20 job pages');
   ok(C.sources.apify.budgets.linkedin_details === 2 && C.sources.apify.stop_usd === 9 && C.sources.apify.details.max_per_run === 25
@@ -298,10 +309,10 @@ ok(/'LinkedIn URL'/.test(read('expired_updates.js')) && /pipe_li/.test(read('bui
     ...(focus ? { 'Control Done': [{ market_focus: focus }] } : {}) }))[0].plan;
   const senders = p => p.mail.map(m => m.sender).sort().join(',');
   const uk = await fplan('UK'), uae = await fplan('UAE'), all = await fplan('');
-  ok(senders(uk) === 'Indeed,LinkedIn' && ['GulfTalent alerts', 'Naukrigulf alerts', 'Bayt alerts'].every(n => uk.skipped_focus.includes(n)),
-    'focus UK: the Gulf alert senders are skipped (focus); LinkedIn and Indeed alerts still read');
-  ok(senders(uae) === 'Bayt,GulfTalent,Indeed,LinkedIn,Naukrigulf' && !uae.skipped_focus.some(n => /alerts/.test(n)), 'focus UAE: every alert sender reads');
-  ok(senders(all) === 'Bayt,GulfTalent,Indeed,LinkedIn,Naukrigulf' && !all.skipped_focus.length && !all.notes.some(n => /Skipped \(focus/.test(n)), 'All markets: every source reads, nothing skipped');
+  ok(senders(uk) === 'Glassdoor,Indeed,LinkedIn' && ['GulfTalent alerts', 'Naukrigulf alerts', 'Bayt alerts'].every(n => uk.skipped_focus.includes(n)),
+    'focus UK: the Gulf alert senders are skipped (focus); LinkedIn, Indeed and Glassdoor (UK) alerts still read');
+  ok(senders(uae) === 'Bayt,GulfTalent,Indeed,LinkedIn,Naukrigulf' && uae.skipped_focus.includes('Glassdoor alerts') && uae.skipped_focus.filter(n => /alerts/.test(n)).length === 1, 'focus UAE: every alert sender reads but Glassdoor (UK only)');
+  ok(senders(all) === 'Bayt,Glassdoor,GulfTalent,Indeed,LinkedIn,Naukrigulf' && !all.skipped_focus.length && !all.notes.some(n => /Skipped \(focus/.test(n)), 'All markets: every source reads, nothing skipped');
   ok(uk.jsearch.every(j => j.market === 'UK') && uae.jsearch.every(j => j.market === 'Gulf') && uae.jsearch.length >= 1
     && uk.apify.filter(a => a.kind === 'indeed').every(a => a.market === 'UK') && uae.apify.filter(a => a.kind === 'indeed').every(a => a.market === 'UAE'),
     'JSearch and Indeed follow the same rule (the Gulf JSearch search serves UAE through its country code)');

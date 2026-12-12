@@ -30,14 +30,14 @@ const statusIn = (s, list) => list.some(x => lc(x) === lc(s));
 const runSkips = new Map();
 for (const r of readRows('Read Suppression')) if (lc(cellOf(r, 'Type')) === 'company' && cellOf(r, 'Value')) runSkips.set(normName(cellOf(r, 'Value')), 'suppressed');
 for (const r of readRows('Read Target Companies')) if (statusIn(cellOf(r, 'Status'), (CFG.targets || {}).never || [])) runSkips.set(normName(cellOf(r, 'Company')), cellOf(r, 'Status'));
-for (const r of readRows('Read Pipeline')) if (statusIn(cellOf(r, 'Status'), CFG.skip_company_statuses || [])) {
+for (const r of readRows('Read Pipeline')) if (statusIn(cellOf(r, 'Status'), CFG.skip_company_statuses || []) && !ukCodeWithdrawn(cellOf(r, 'Notes'))) {   // 12 Dec 2026
   const t = Math.max(...['Date Added', 'Applied Date', 'Outreach Date', 'Interview Date'].map(k => toMs(cellOf(r, k))).filter(Number.isFinite), -Infinity);
   if (!Number.isFinite(t) || daysAgo(t) <= (CFG.skip_company_days || 0)) runSkips.set(normName(cellOf(r, 'Company')), `${cellOf(r, 'Status')}, Pipeline ID ${cellOf(r, 'ID')}`);
 }
 const BC = CFG.board_check || {};
-const unusable = t => sdrTitle(t) ? 'SDR/BDR' : languagesIn(t).length ? 'language' :   // SDR/BDR titles are held in every market
+const unusable = (t, m) => sdrTitle(t) ? 'SDR/BDR' : languagesIn(t).length ? 'language' :   // SDR/BDR titles are held in every market
    SENIOR_TITLE.test(lc(expandAbbr(t))) || ((BC.unusable_title_words || []).some(w => hasKw(t, w)) && !(BC.junior_title_words || []).some(w => hasKw(t, w))) ? 'senior'
-  : (BC.us_time_words || []).some(w => hasKw(t, w)) ? 'US time zone' : '';
+  : (BC.us_time_words || []).some(w => hasKw(t, w)) ? 'US time zone' : ukHardHold(t, m) ? 'UK job code (medium-skilled)' : '';   // 12 Dec 2026
 const skipped = [];
 for (const r of readRows('Read Holds')) for (const l of holdLinks(r)) known.add(canonUrl(l));   // grouped rows list several
 // the same posting under another link (your Job Link on job-boards.greenhouse.io, the board's link on the company site): by job ID
@@ -92,7 +92,7 @@ const csTrack = r => (r.companies || []).map(c => sectorBy.get(normName(c))).fin
 const readers_used = [];   // rows with a browser fallback: which reader was used
 const readSite = async r => {
   const get = careersGet(o => this.helpers.httpRequest(o));
-  const want = p => p.posted_ms == null && !!titleTrack(p.title || p.link_words || '', tracks, csTrack(r)) && !excludedTitle(lc(p.title || p.link_words || ''))
+  const want = p => p.posted_ms == null && !!titleTrack(p.title || p.link_words || '', tracks, csTrack(r), marketInfo(p.location, p.remote).market) && !excludedTitle(lc(p.title || p.link_words || ''), marketInfo(p.location, p.remote).market)
     && marketInfo(p.location, p.remote).market !== 'Other' && !known.has(canonUrl(p.url));
   let res = await readCareers(r.site, get, { want, max_details: (CFG.careers_sites || {}).board_check_details ?? 4 });
   careersRequests += get.stats.requests;
@@ -144,10 +144,10 @@ for (const [r, postings] of boardLists) {
   if (!SWP.enabled || !sw) continue;
   if (r.companies.map(c => runSkips.get(normName(c))).find(Boolean)) continue;
   const roles = postings.filter(p => p.posted != null && daysAgo(p.posted) <= Number(SWP.days || 30)
-    && titleTrack(p.title, tracksOf(r.companies), (r.companies || []).map(c => sectorBy.get(normName(c))).find(Boolean)) && !excludedTitle(lc(p.title)) && !pmDreamHold(p.title, r.companies) && !seniorHold(p.title, tracksOf(r.companies))
+    && titleTrack(p.title, tracksOf(r.companies), (r.companies || []).map(c => sectorBy.get(normName(c))).find(Boolean), marketInfo(p.location, p.remote).market) && !excludedTitle(lc(p.title), marketInfo(p.location, p.remote).market) && !ukHardHold(p.title, marketInfo(p.location, p.remote).market) && !pmDreamHold(p.title, r.companies) && !seniorHold(p.title, tracksOf(r.companies))
     && !unusable(p.title) && !pipeKnown.has(canonUrl(p.url)) && !pipeKnownIds.has(`${r.ats}:${lc(p.id)}`) && !pipeIds.has(lc(`${r.ats}:${r.slug}:${p.id}`))
     && ['', 'Other'].indexOf(marketInfo(p.location, p.remote).market) < 0
-    && !adminHold(p.title) && !salesTrackHold(titleTrack(p.title, tracksOf(r.companies)), marketInfo(p.location, p.remote).market));   // the run would hold these
+    && !adminHold(p.title) && !salesTrackHold(titleTrack(p.title, tracksOf(r.companies), '', marketInfo(p.location, p.remote).market), marketInfo(p.location, p.remote).market, p.title));   // the run would hold these
   if (!roles.length) continue;
   const prev = hot.find(h => h.companies.some(c => normName(c) === sw.k));
   const add = roles.map(p => ({ title: p.title, url: p.url, posted: new Date(p.posted).toISOString().slice(0, 10) }));
@@ -159,7 +159,7 @@ for (const [r, postings] of boardLists) {
   if (!(r.companies || []).length) continue;
   if (SWP.enabled && (r.companies || []).some(c => sweepBy.has(normName(c)))) continue;   // handled by the sweep above
   const roles = postings.filter(p => p.posted != null && daysAgo(p.posted) <= CFG.freshness_days
-    && titleTrack(p.title, tracksOf(r.companies), (r.companies || []).map(c => sectorBy.get(normName(c))).find(Boolean)) && !excludedTitle(lc(p.title)) && !pmDreamHold(p.title, r.companies) && !seniorHold(p.title, tracksOf(r.companies))
+    && titleTrack(p.title, tracksOf(r.companies), (r.companies || []).map(c => sectorBy.get(normName(c))).find(Boolean), marketInfo(p.location, p.remote).market) && !excludedTitle(lc(p.title), marketInfo(p.location, p.remote).market) && !pmDreamHold(p.title, r.companies) && !seniorHold(p.title, tracksOf(r.companies))
     && !known.has(canonUrl(p.url)) && !knownIds.has(`${r.ats}:${lc(p.id)}`) && !pipeIds.has(lc(`${r.ats}:${r.slug}:${p.id}`))
     && ['', 'Other'].indexOf(marketInfo(p.location, p.remote).market) < 0);
   if (!roles.length) continue;
@@ -167,8 +167,8 @@ for (const [r, postings] of boardLists) {
   if (skip) { skipped.push(`${r.companies[0]} (not researched now: ${skip})`); continue; }
   const full = r.companies.map(c => ({ c, ids: activeBy.get(normName(c)) || [] })).find(x => x.ids.length >= activeLimit(x.c));
   if (full) { skipped.push(`${r.companies[0]} (active role, Pipeline ID ${full.ids.join(' and ')})`); continue; }
-  const usable = roles.filter(p => !unusable(p.title));
-  if (!usable.length) { skipped.push(`${r.companies[0]} (${[...new Set(roles.map(p => unusable(p.title)))].join(', ')} titles only)`); continue; }
+  const usable = roles.filter(p => !unusable(p.title, marketInfo(p.location, p.remote).market));
+  if (!usable.length) { skipped.push(`${r.companies[0]} (${[...new Set(roles.map(p => unusable(p.title, marketInfo(p.location, p.remote).market)))].join(', ')} titles only)`); continue; }
   hot.push({ companies: r.companies, board: `${r.ats}:${r.slug}`, roles: usable.map(p => ({ title: p.title, url: p.url, posted: new Date(p.posted).toISOString().slice(0, 10) })) });
 }
 // what each target's board or careers site lists today, for Intake: the on-track titles with their first-published
@@ -177,7 +177,7 @@ const board_titles = {}, board_read = [];
 for (const [r, postings] of boardLists) for (const c of r.companies || []) {
   const k = normName(c); board_read.push(k);
   const list = board_titles[k] || (board_titles[k] = []);
-  for (const p of postings) if (titleTrack(p.title, tracks, sectorBy.get(k)) && list.length < 400)
+  for (const p of postings) if (titleTrack(p.title, tracks, sectorBy.get(k), marketInfo(p.location, p.remote).market) && list.length < 400)
     list.push({ title: p.title, posted: p.posted == null ? null : new Date(p.posted).toISOString().slice(0, 10), id: `${r.ats}:${r.slug}:${p.id}`, url: p.url, location: p.location || '' });
 }
 for (const [k, v] of Object.entries(seenBefore)) if (!seenNow[k]) seenNow[k] = v;   // a board that did not answer keeps its record

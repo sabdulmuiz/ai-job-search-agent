@@ -16,9 +16,17 @@ const bump = (o, k, n = 1) => { o[k] = (o[k] || 0) + n; };
 
 // ---- descriptions: how many roles have their full text (a page, Apify or JSearch) before Intake ----
 const descCount = { full: merged.filter(m => m.description.length >= 300).length, total: merged.length };
+// texts the posting-text queue read for job-board roles not in Pipeline yet (Glassdoor, Indeed), by srcQueueKey
+const PTKs = (() => { try { return $('Pick Texts Known').first().json.src_texts || {}; } catch (e) { return {}; } })();
+const queuedText = links => { for (const u of links || []) { const k = srcQueueKey(u); if (k && PTKs[k] && String(PTKs[k].jd || '').length >= 300) return PTKs[k]; } return null; };
+let queueTexts = 0;
 // ---- roles nobody could read yet: the alert email's details for now (Role Details asks Apify for the ones chosen for scoring) ----
 for (const m of merged) {
   if (m.description.length >= 300) continue;
+  { const q = queuedText(m.links); if (q) { m.description = clean(fixText(q.jd)).slice(0, 6000); m.queue_text = q.from || 'queue'; queueTexts++; continue; } }
+  // an alert email that carries the full description gives the role its text
+  const at = m.alert ? clean(fixText(m.alert.text || '')) : '';
+  if (m.alert && at.length >= Number((CFG.sources || {}).alert_full_chars || 600)) { m.description = at; m.alert_text_used = true; continue; }
   if (m.alert) { m.alert_only = true; m.description = clean([`${m.title} at ${m.company}`, m.location, m.salary].filter(Boolean).join('. ')); }
 }
 // after reading, a place outside your markets or a title the rules drop is dropped now
@@ -66,7 +74,7 @@ const toDisc = m => ({
   company: m.company, company_from: 'source', model_company: m.company, title: m.title, location: m.location, link: cleanLink(m.link), snippet: m.description.slice(0, 400),
   date_ms: m.date_ms, market: m.market, market_note: m.market_note || '', auth_check: m.auth_check || '', search_market: m.market, board: m.found_by[0],
   from_source: true, description: m.description, date_source: m.date_source, date_trusted: !!m.date_trusted, found_by: m.found_by.join(', '),
-  li_link: m.li_link ? cleanLink(m.li_link) : '', poster: m.poster || null, salary: clean(fixText(m.salary || '')), alert_only: !!m.alert_only, reposted: !!m.reposted });
+  li_link: m.li_link ? cleanLink(m.li_link) : '', poster: m.poster || null, salary: clean(fixText(m.salary || '')), alert_only: !!m.alert_only, reposted: !!m.reposted, ...(m.queue_text ? { queue_text: m.queue_text } : {}) });
 const discovered = fresh.slice(0, cap).map(toDisc);
 // the roles past max_postings are not dropped: they join the waiting list (sources_state.json, live runs) with the day
 // they were found, and come back on later runs while within freshness_days, like roles not scored today
@@ -81,7 +89,9 @@ for (const w of state.waiting || []) {
   const since = w.date_ms != null ? w.date_ms : Date.parse((w.waiting_since || '') + 'T00:00:00Z');
   if (!Number.isFinite(since) || (CFG.started_ms - since) / 864e5 > CFG.freshness_days) continue;
   if ([w.link, w.li_link].filter(Boolean).some(u => pipeKey.get(srcJobKey(u)) || pipeKey.get(canonUrl(u)))) continue;
-  seenKeys.add(canonUrl(w.link)); discovered.push({ ...w, waiting_since: w.waiting_since || '' }); waitingBack++;
+  const wq = !srcHasText(w) ? queuedText([w.link, w.li_link]) : null;   // a waiting role whose text the queue read
+  if (wq) queueTexts++;
+  seenKeys.add(canonUrl(w.link)); discovered.push({ ...w, waiting_since: w.waiting_since || '', ...(wq ? { description: clean(fixText(wq.jd)).slice(0, 6000), alert_only: false, queue_text: wq.from || 'queue' } : {}) }); waitingBack++;
 }
 if (fresh.length > cap) holds.push(holdRow('(sources)', '', 'intake', `Sources found ${fresh.length} new roles; the ${fresh.length - cap} oldest wait for a later run (max_postings ${cap}; kept in the waiting list while within ${CFG.freshness_days} days): ` +
   fresh.slice(cap, cap + 10).map(m => `${m.company} (${m.title}, ${m.link})`).join('; ') + '.', ''));
@@ -197,9 +207,10 @@ const summary = [
   `Sources: ${discovered.length} new roles passed on (${inPipeline} already in Pipeline, ${stats.duplicates || 0} duplicates merged).`,
   `Found: ${Object.entries(count).filter(([, v]) => v).map(([k, v]) => `${SRC_LABELS[k]} ${v}`).join(', ') || 'none'}.`,
   `Emails ${stats.emails_new || 0} new of ${stats.emails || 0}${stats.alert_activations ? ` (${stats.alert_activations} "alert is now active" emails skipped)` : ''}.`,
+  stats.alert_roles || Object.keys(S.emailCount || {}).length ? `Alert emails by sender: ${Object.entries(S.emailCount || {}).map(([k, v]) => `${k} ${v == null ? 'not read (error)' : `${v} email${v === 1 ? '' : 's'}, ${(stats.alert_roles || {})[k] || 0} roles`}`).join('; ')}.` : '',
   stats.indeed_country ? `Indeed alert roles by country: ${Object.entries(stats.indeed_country).map(([k, v]) => `${k} ${v}`).join(', ')}.` : '',
   `LinkedIn pages: ${LIs.search || 0} searches, ${LIs.job || 0} job pages${LIs.gone_404 ? ` (${LIs.gone_404} gone: 404, posting removed)` : ''}${LIs.first_at ? ', first request ' + new Date(Date.parse(LIs.first_at) + 5 * 3600e3).toISOString().slice(11, 16) + ' local time' : ''}${LIs.stopped ? ', stopped: ' + LIs.stopped : ''}${LIs.spaced ? ', ' + LIs.spaced : ''}${LIs.search_skipped ? ', ' + LIs.search_skipped : ''}${LIs.first_blocked ? ', blocked on its first request' : ''}.`,
-  `Full descriptions: ${descCount.full} of ${descCount.total} roles before Apify details.${waitingBack ? ` ${waitingBack} roles not scored on an earlier run came back.` : ''}`,
+  `Full descriptions: ${descCount.full} of ${descCount.total} roles before Apify details.${queueTexts ? ` ${queueTexts} from the posting-text queue (Glassdoor or Indeed read outside the run).` : ''}${waitingBack ? ` ${waitingBack} roles not scored on an earlier run came back.` : ''}`,
   apifyMonth != null ? `Apify this month about $${apifyMonth.toFixed(2)} of $${(SRC.apify || {}).stop_usd} (stop).` : 'Apify usage not read.',
   `JSearch ${used} of ${J.month_cap} this month.`,
   ...AR.filter(r => r.kind === 'li_company' && r.ok).map(r => `Apify company search: ${r.n} roles returned, ${r.kept || 0} at the targets searched (${(P.company_search || {}).targets || 0} targets, ${(P.company_search || {}).extra || 0} of them not Google only but their careers check failed${(P.company_search || {}).left_out ? `, ${P.company_search.left_out} left out over max_names` : ''}; this cycle $${Number((st.company_usd || {}).usd || 0).toFixed(2)} of $${((SRC.apify || {}).budgets || {}).company_search || 0}).`),

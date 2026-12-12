@@ -24,7 +24,7 @@ const asleep = { source: 'on battery', battery: 25, capabilities: 9, full_wake: 
 const reader = (states, giveUp) => new Promise(resolve => {
   const fp = path.join(dir, 'power.json'); fs.writeFileSync(fp, JSON.stringify(states));
   try { fs.rmSync(path.join(dir, 'browser_jobs.json')); } catch (e) {}
-  const p = spawn(process.execPath, [new URL('../tools/browser_reader.mjs', import.meta.url).pathname, '--dir', dir, '--details', '0'],
+  const p = spawn(process.execPath, [new URL('../tools/browser_reader.mjs', import.meta.url).pathname, '--dir', dir, '--details', '0', '--ignore-pause', '--no-official'],
     { env: { ...process.env, BROWSER_READER_FAKE_POWER: fp, BROWSER_READER_GIVE_UP: giveUp, BROWSER_READER_WAKE_POLL_MS: '50', BROWSER_READER_PAUSE_MS: '50' } });
   let out = ''; p.stdout.on('data', d => out += d); p.stderr.on('data', d => out += d);
   p.on('close', code => { let j = null; try { j = JSON.parse(fs.readFileSync(path.join(dir, 'browser_jobs.json'), 'utf8')); } catch (e) {} resolve({ code, out, j }); });

@@ -44,11 +44,15 @@ for (const p of s.postings) {
   if (senior) { holdOnce(p, 'filter', senior + '.', 'senior_title'); continue; }
   // a consulting company's plain consultant / analyst / associate titles count (Sector); an SDR, BDR, inside sales or
   // sales representative title at a company looked at for SALES is taken here so it gets its "SDR/BDR excluded" Holds row below
-  const matched = titleTrack(p.title, s.tracks, s.sector) || (sdrTitle(p.title) && (s.tracks || []).includes('SALES') ? 'SALES' : '');
+  const pMk = marketInfo(p.location, p.remote).market || '';   // the UK core lane's titles (GTM / automation engineering) in the UK only
+  const matched = titleTrack(p.title, s.tracks, s.sector, pMk) || (sdrTitle(p.title) && (s.tracks || []).includes('SALES') ? 'SALES' : '');
   const track = matched || (p.pinned ? s.tracks[0] : '');
   if (!track) { counts.off_track++; continue; }
-  const exT = excludedTitle(title);
+  const exT = excludedTitle(title, pMk);
   if (!p.pinned && exT) { counts.excluded_title++; continue; }   // intern, trainee, graduate programme... (whole words)
+  // the posting itself names a dropped title ("The Role: Business Systems Analyst" under "Business Analyst")
+  const dropT = !p.pinned ? postingDroppedTitle(p.title, p.description) : null;
+  if (dropT) { holdOnce(p, 'filter', `Excluded title in the posting: it names the role "${dropT.title}" (${dropT.word}).`, 'excluded_title_text'); continue; }
   const mi = marketInfo(p.location, p.remote);   // a remote role limited outside your markets is Other, with a note
   // your Job Link takes the company's market only when the posting shows no location; a location outside your
   // markets (Amman, Jordan) makes it Other, with a note
@@ -109,7 +113,12 @@ for (const p of s.postings) {
   if (pmH && !p.pinned) { holdOnce(p, 'filter', pmH + '.', 'pm_not_dream'); continue; }
   if (pmH) mi.note = [mi.note, pmH + ': your own Job Link, kept.'].filter(Boolean).join(' ');
   // SALES-track roles only in sales_track_markets (the Gulf); your own Job Links are kept with a note
-  const stHold = salesTrackHold(track, job_market);
+  const stHold = salesTrackHold(track, job_market, p.title);
+  // a UK title whose occupation is medium-skilled (SDR, sales executive, marketing executive,
+  // coordinator...) is held before scoring; your own Job Links are kept with the label as a note
+  const ukH = ukHardHold(p.title, job_market);
+  if (ukH && !p.pinned) { holdOnce(p, 'uk job code', ukH + '.', 'uk_job_code'); continue; }
+  if (ukH) mi.note = [mi.note, ukH + ': your own Job Link, kept.'].filter(Boolean).join(' ');
   if (stHold && !p.pinned) { holdOnce(p, 'filter', stHold, 'sales_outside_gulf'); continue; }
   if (stHold) mi.note = [mi.note, stHold.replace(/\.$/, '') + ': your own Job Link, kept.'].filter(Boolean).join(' ');
   // a remote role limited to the US, a US state or US places needs US residence: held. So is a Remote or Other
@@ -258,7 +267,7 @@ for (const p of surviving) for (const n of ((p.named || {}).names || [])) if (!p
 // what discovery's new Target Companies rows need: each discovered posting's own market and track, and the
 // company's "about" text (the first description) for its Sector
 const disc_seen = s.postings.filter(p => p.discovered).map(p => ({ title: p.title, location: p.location, market: marketInfo(p.location, p.remote).market,
-  track: titleTrack(p.title, Object.keys(CFG.tracks)), excluded: !!excludedTitle(lc(p.title)) || !!seniorHold(p.title, Object.keys(CFG.tracks)) }));
+  track: titleTrack(p.title, Object.keys(CFG.tracks), '', marketInfo(p.location, p.remote).market), excluded: !!excludedTitle(lc(p.title), marketInfo(p.location, p.remote).market) || !!ukHardHold(p.title, marketInfo(p.location, p.remote).market) || !!seniorHold(p.title, Object.keys(CFG.tracks)) }));
 const about_text = String((s.postings.find(p => clean(p.description)) || {}).description || '').slice(0, 2500);
 return [{ json: { ...s, postings: surviving, filter_counts: counts, holds, disc_seen, about_text, has_roles: surviving.length > 0, model_limited, budget_deferred, topup_cut,
   contact_market: lead.job_market || s.market, contact_markets: contact_markets.length ? contact_markets : [s.market],

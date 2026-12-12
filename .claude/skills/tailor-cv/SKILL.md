@@ -30,6 +30,7 @@ Map the role to a track with the profile's table.
 - No visa or work-permit wording, except for a market where the profile gives an exact sentence (for the UK: "Have the right to work in the UK." at the end of the summary, only if true). `check_cv.py` checks it by market.
 - No photo, age, LinkedIn link or other personal details beyond the header.
 - The header location follows the profile's rule for the role's market.
+- The phone follows the profile's phone rule for the role's market, when the profile has one (for example a local number for one market only); `check_cv.py` fails a CV with the other market's number.
 
 ## 4. Format
 

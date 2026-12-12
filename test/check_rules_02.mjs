@@ -90,7 +90,7 @@ ok(H.srcTextCheck({ title: 'Marketing Operations Manager', description: 'About t
 
 // ---- 8. short role titles and the length budget ----
 ok(H.shortRole('GTM Retention at VC backed Fashion Tech scaleup (£45-55k base, ~£70k OTE)') === 'GTM Retention' && H.shortRole('MEIAT - V.I.E. - Business Analyst') === 'Business Analyst'
-  && H.shortRole('Change Business Analyst.CXC - Lean Practice.41.Client Experience and Conduct Group') === 'Change Business Analyst' && H.shortRole('Account Executive - £40,000 + OTE') === 'Account Executive'
+  && H.shortRole('Change Business Analyst.CXC - Lean Practice.41.Client Experience and Juniper Vale Group') === 'Change Business Analyst' && H.shortRole('Account Executive - £40,000 + OTE') === 'Account Executive'
   && H.shortRole('Revenue Operations Analyst') === 'Revenue Operations Analyst' && H.shortRole('Financial Analyst - Operations') === 'Financial Analyst - Operations',
   'short role titles: no salary, brackets, client or internal codes');
 {

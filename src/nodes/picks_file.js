@@ -37,11 +37,16 @@ for (const p of picks) if (p.jd) { const v = { jd: p.jd, date: CFG.today, compan
 // this run's Tier A candidates' texts too, so a candidate can become a pick on a later day
 // a re-scored candidate keeps its result (rescore: date, ok, fit, why); a failed one is kept with no text, so it is not read again for retry_days
 for (const c of (B.picks_file.cand_texts || [])) { const p = { id: c.id, job_link: c.job_link }; const v = { jd: c.jd, date: CFG.today, company: c.company, role: c.role, ...(c.rescore ? { rescore: c.rescore } : {}) };
-  if (!next[keyOf(p)] || c.rescore) next[keyOf(p)] = { ...(next[keyOf(p)] || {}), ...v, jd: v.jd || (next[keyOf(p)] || {}).jd || '' };
+  // a text the posting-text queue brought in is kept whatever the re-score says (its from stays)
+  const sq = store[keyOf(p)] && store[keyOf(p)].from ? store[keyOf(p)] : null;
+  if (!next[keyOf(p)] || c.rescore) next[keyOf(p)] = { ...(next[keyOf(p)] || {}), ...v, jd: v.jd || (next[keyOf(p)] || {}).jd || (sq ? sq.jd : '') || '', ...(sq ? { from: sq.from } : {}) };
   if (linkKey(p) && !next[linkKey(p)] && v.jd) next[linkKey(p)] = v; }
 for (const [k, v] of Object.entries(store)) if (!next[k] && v && (v.jd || v.rescore) && Date.parse(String(v.date || '') + 'T00:00:00Z') >= cutoff) next[k] = v;
-const file = { ...B.picks_file, picks, cand_texts: undefined };
-const name = `picks_${CFG.today}.json`;
 const bin = (obj, fileName) => ({ data: { data: Buffer.from(JSON.stringify(obj, null, 1)).toString('base64'), mimeType: 'application/json', fileName } });
+const file = { ...B.picks_file, picks, cand_texts: undefined, text_queue: undefined };
+// the posting-text queue (rows whose text the agent does not have; tools/text_queue.mjs reads it)
+const tq = (B.picks_file.text_queue || []).filter(q => !(next['id:' + q.id] && String(next['id:' + q.id].jd || '').length >= minC));
+const tqOut = { json: { path: dir + '/text_queue.json', rows: tq.length }, binary: bin({ date: CFG.today, run_id: CFG.run_id, made: new Date().toISOString(), rows: tq }, 'text_queue.json') };
+const name = `picks_${CFG.today}.json`;
 return [...extraOut, { json: { path: dir + '/' + name, picks: picks.length, jd_short: picks.filter(p => p.jd_short).length }, binary: bin(file, name) },
-  { json: { path: dir + '/pick_texts.json', entries: Object.keys(next).length }, binary: bin(next, 'pick_texts.json') }];
+  { json: { path: dir + '/pick_texts.json', entries: Object.keys(next).length }, binary: bin(next, 'pick_texts.json') }, tqOut];

@@ -8,6 +8,7 @@ const items = arr => ({ first: () => ({ json: arr[0] }), all: () => arr.map(j =>
 const NOW = Date.parse('2026-12-03T08:00:00Z');
 const FixedDate = class extends Date { static now() { return NOW; } };
 const C = new Function('$input', '$execution', '$now', '$', 'Date', read('config.js'))(one({ mode: 'live' }), { mode: 'production' }, { toFormat: () => '2026-12-03', toMillis: () => NOW }, () => one({ mode: 'live' }), FixedDate)[0].json;
+C.uk_job_code = { ...C.uk_job_code, enabled: true, new_entrant: true };   // the public copy ships the UK job code check off
 const C2 = { ...C, dream_targets: ['Orbitline Labs'] };
 const H = new Function('$', read('_helpers.js') + '\nreturn { excludedTitle, titleTrack, trackFromText, freshDaysOf, lc, pmDreamHold, pickWhy, xlDate };')(n => one(n === 'Config' ? C2 : {}));
 const AsyncFn = Object.getPrototypeOf(async function () {}).constructor;
@@ -17,7 +18,7 @@ const tracks = Object.keys(C.tracks);
 const ex = t => H.excludedTitle(H.lc(t)), tt = t => H.titleTrack(t, tracks);
 
 // 0. version
-ok(/^score-v4[6-9]$/.test(C.prompt_versions.score), 'score version bumped to score-v46 or later');
+ok(/^score-v(4[6-9]|[5-9]\d)$/.test(C.prompt_versions.score), 'score version bumped to score-v46 or later');
 
 // 2. automation engineer titles
 for (const t of ['AI and Automation Engineer', 'Marketing Automation Engineer', 'Workflow Automation Engineer', 'AI & Automation Engineer', 'GTM Automation Engineer', 'Automation Engineer'])
@@ -39,7 +40,8 @@ const D = C.discovery, AP = C.sources.apify;
 const gulfUk = ['UAE', 'Saudi Arabia', 'Qatar', 'UK'];
 for (const m of gulfUk) {
   const kws = D.searches.filter(s => s.market === m).flatMap(s => s.keywords || []);
-  ok(['Marketing Automation', 'AI Automation', 'Automation Specialist'].every(k => kws.includes(k)), `discovery: ${m} searches the three automation titles`);
+  // Marketing Automation is held by title in the UK (hard_hold), so the UK search leaves it out
+  ok((m === 'UK' ? ['AI Automation', 'Automation Specialist'] : ['Marketing Automation', 'AI Automation', 'Automation Specialist']).every(k => kws.includes(k)) && (m !== 'UK' || !kws.includes('Marketing Automation')), `discovery: ${m} searches the automation titles (the UK without Marketing Automation, a held title)`);
 }
 const g13 = AP.searches.find(s => s.name === 'G13');
 ok(g13 && ['Marketing Automation', 'AI Automation', 'Automation Specialist'].every(k => g13.titles.includes(k)), 'Apify G13 (UAE, Saudi Arabia, UK) lists the three automation titles');
@@ -79,13 +81,13 @@ ok(!H.pmDreamHold('Product Manager', 'Orbitline Labs'), 'item 7: plain Product M
 for (const t of ['Associate Product Manager', 'Junior Product Manager', 'APM', 'AI Product Manager', 'Product Operations Manager']) ok(!H.pmDreamHold(t, 'Kestrel Apps'), `item 7: "${t}" counts everywhere`);
 ok(!!ex('Senior Product Manager') || /senior/i.test(JSON.stringify(C.senior_holds)), 'item 7: senior and lead filters still apply');
 { const today = H.xlDate('2026-12-03');
-  const base = { status: 'Shortlisted', applied: '', tier: 'A', fit: 90, posted: today, added: today, market: 'UK', sponsor: 'Yes', has_text: true, track: 'PRODUCT' };
+  const base = { status: 'Shortlisted', applied: '', tier: 'A', fit: 90, posted: today, added: today, market: 'UK', sponsor: 'Yes', has_text: true, track: 'PRODUCT', uk_level: 'Likely RQF 6', uk_check: 'two checks 2026-12-12: 2431 / 2431 (two checks agree)', uk_code: '2431', uk_lane: 'Professional' };   // a UK row needs its job code label
   ok(H.pickWhy({ ...base, role: 'Product Manager', company: 'Kestrel Apps' }, today) === 'product manager (dream targets only)' && H.pickWhy({ ...base, role: 'Product Manager', company: 'Orbitline Labs' }, today) === '', 'item 7: a plain Product Manager row is a pick only at a dream target'); }
 for (const f of ['filter_postings.js', 'intake.js', '_sources.js', 'parse_jobs.js', 'board_check.js']) ok(/pmDreamHold\(/.test(read(f)), `item 7: ${f} applies the dream-target rule`);
 // 8. added titles
 for (const t of ['GTM Analyst', 'GTM Strategy Associate', 'Go-to-Market Strategy Analyst', 'Automation Analyst', 'AI Specialist']) ok(!ex(t) && tt(t) === 'GTM', `item 8: "${t}" is GTM`);
 for (const t of ['Market Intelligence Analyst', 'Market Intelligence Associate']) ok(!ex(t) && tt(t) === 'BA', `item 8: "${t}" is BA`);
-for (const m of gulfUk) { const kws = D.searches.filter(s => s.market === m).flatMap(s => s.keywords || []); ok(['GTM Analyst', 'Market Intelligence'].every(k => kws.includes(k)), `item 8: discovery ${m} lists GTM Analyst and Market Intelligence`); }
+for (const m of gulfUk) { const kws = D.searches.filter(s => s.market === m).flatMap(s => s.keywords || []); ok((m === 'UK' ? ['GTM Analyst'] : ['GTM Analyst', 'Market Intelligence']).every(k => kws.includes(k)) && (m !== 'UK' || !kws.includes('Market Intelligence')), `item 8: discovery ${m} lists GTM Analyst${m === 'UK' ? ' (Market Intelligence is held by title in the UK, 12 Dec)' : ' and Market Intelligence'}`); }
 ok(['GTM Analyst', 'Market Intelligence'].every(k => g13.titles.includes(k)) && AP.searches.find(s => s.name === 'B15').titles.includes('Market Intelligence') && ['gtm analyst', 'market intelligence'].every(k => AP.indeed.queries.includes(k)), 'item 8: Apify G13/B15 and Indeed list the new titles');
 
 // 1. same-company sweep
@@ -118,8 +120,8 @@ catch (e) { console.log('check error', e.stack); }
 const h = ((r || {}).hot || []).find(x => x.companies.includes('Lumenpass'));
 const titles = h ? h.roles.map(x => x.title).sort() : [];
 ok(h && h.sweep && h.sweep.via_id == 901 && h.sweep.days === 30, 'Board Check: the company is hot with the sweep data (found via Pipeline 901)');
-ok(titles.join('|') === 'AI Marketing Automation Specialist|AI and Automation Engineer', `Board Check keeps the two on-track roles within 30 days (got: ${titles.join('; ') || 'none'}); software engineer, BI analyst, 40-day-old, Berlin, UK Account Executive (SALES is Gulf only) and admin roles left out`);
-ok(/Same-company sweep: 1 companies/.test((r || {}).sweep_summary || '') && /Lumenpass: 2 roles/.test(r.sweep_summary), 'the (same-company sweep) summary names the company and its roles');
+ok(titles.join('|') === 'AI and Automation Engineer', `Board Check keeps the on-track role within 30 days (12 Dec 2026: a UK marketing automation title is held by the UK job code check) (got: ${titles.join('; ') || 'none'}); software engineer, BI analyst, 40-day-old, Berlin, UK Account Executive (SALES is Gulf only) and admin roles left out`);
+ok(/Same-company sweep: 1 companies/.test((r || {}).sweep_summary || '') && /Lumenpass: 1 role/.test(r.sweep_summary), 'the (same-company sweep) summary names the company and its roles');
 ok(/c\.sweep = sw/.test(read('intake.js')) && /same-company sweep/.test(read('intake.js')), 'Intake researches the sweep company and writes one (same-company sweep) Holds row');
 ok(/freshDaysOf\(c\)/.test(read('parse_jobs.js')) && /freshDaysOf\(s\)/.test(read('filter_postings.js')) && /freshDaysOf\(s\)/.test(read('build_detail_requests.js')) && /freshDaysOf\(r\)/.test(read('_helpers.js')), 'the 30-day window holds through Parse Jobs, detail requests, Filter Postings and the final check');
 ok(/!s\.sweep &&/.test(read('filter_postings.js')) && /s\.sweep \? Infinity/.test(read('score_gates.js')), 'sweep roles are not held for the active-role limit: the planner chooses, the 2-in-30-days pick rule still applies');

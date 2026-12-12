@@ -64,19 +64,22 @@ if (AP.enabled && U && U.usageCycle) {
   const st = state.apify || {};
   // LinkedIn search: your 20 alerts, one start URL each; alfalfa unless it failed twice in a row
   const L = AP.linkedin, urls = [];
-  for (const s of (AP.searches || []).filter(x => !x.retired)) for (const m of s.markets) if (srcServes([m])) urls.push({ url: liSearchUrl(s.titles, AP.locations[m] || m, L.hours, s.f_E), name: `${s.name} ${m}` });
+  for (const s of (AP.searches || []).filter(x => !x.retired)) for (const m of s.markets) if (srcServes([m])) urls.push({ url: liSearchUrl(s.titles, s.location || AP.locations[m] || m, L.hours, s.f_E), name: `${s.name} ${m}`, market: m });   // a search's own place (London first for the UK core lane)
   const useFb = (st.li_fail || 0) >= 2;
   const perJob = useFb ? L.fallback_usd_per_job : L.est_usd_per_job;
   const cap = Math.floor(Math.max(0, allow('linkedin_search')) / perJob);
   const maxJobs = Math.min(useFb ? L.fallback_max : L.max_jobs, cap);
   if (urls.length && maxJobs >= urls.length) {
-    const titleInclude = [...new Set(Object.values(CFG.tracks).flat())];
+    // the UK core and finance lanes' titles too, when a UK search runs
+    const ukLaneWords = urls.some(u => u.market === 'UK') && (CFG.uk_job_code || {}).enabled ? (CFG.uk_job_code.title_rules || []).filter(r => r[1] === 'core' || (r[3] || {}).lane === 'finance').flatMap(r => String(r[0]).split('|').map(w => w.trim()).filter(w => w.length > 3)) : [];
+    const titleInclude = [...new Set([...Object.values(CFG.tracks).flat(), ...ukLaneWords])];
     const half = Math.ceil(urls.length / 2);
     for (const part of [urls.slice(0, half), urls.slice(half)]) {
       const per = Math.max(1, Math.floor(maxJobs / urls.length));
       const input = useFb ? { urls: part.map(u => u.url), limitPerSource: per, scrapeCompany: false, datePosted: 'past24Hours' }
         : { startUrls: part.map(u => ({ url: u.url })), maxJobs: per, postedWithinHours: L.hours, scrapeDetails: true, sortBy: 'date', titleInclude };
-      plan.apify.push({ kind: useFb ? 'li_fallback' : 'li', actor: useFb ? L.fallback : L.actor, input, label: part.map(u => u.name).join(', '), est_usd: per * part.length * perJob });
+      plan.apify.push({ kind: useFb ? 'li_fallback' : 'li', actor: useFb ? L.fallback : L.actor, input, label: part.map(u => u.name).join(', '), est_usd: per * part.length * perJob,
+        searches: part.map(u => ({ url: u.url, name: u.name.split(' ')[0] })) });   // each start URL's search name, for Found By
     }
     headroom -= maxJobs * perJob;
     if (useFb) notes.push(`Apify LinkedIn: ${L.actor} failed ${st.li_fail} runs in a row, using ${L.fallback}`);
@@ -133,7 +136,8 @@ if (AP.enabled && U && U.usageCycle) {
   for (const [m] of pick) if (fs0i[`Apify Indeed ${m}`]) plan.catchup.push(`Apify Indeed ${m}`);
   if (FOCUS) for (const [m] of cs) if (!srcServes([m])) plan.focus_out.push(`Apify Indeed ${m}`);   // read back catchup_days when the focus comes back to it
   // the SALES queries only on the turns of sales_query_markets (SALES is Gulf only)
-  const indeedQ = market => (I.queries || []).filter(q => !(I.sales_queries || []).includes(q) || (I.sales_query_markets || []).includes(market));
+  // the UK has its own list (uk_queries)
+  const indeedQ = market => market === 'UK' && (I.uk_queries || []).length ? I.uk_queries : (I.queries || []).filter(q => !(I.sales_queries || []).includes(q) || (I.sales_query_markets || []).includes(market));
   for (const [market, code] of pick) {
     if (indeedLeft < I.est_usd_per_run) { notes.push(`Apify Indeed: budget left $${Math.max(0, indeedLeft).toFixed(3)}, ${market} skipped`); continue; }
     plan.apify.push({ kind: 'indeed', market, actor: I.actor, label: `Indeed ${market}`, est_usd: I.est_usd_per_run,

@@ -10,6 +10,7 @@ const one = j => ({ first: () => ({ json: j }), all: () => [{ json: j }] });
 const $now = { toFormat: () => '2026-12-04', toMillis: () => NOW, toISO: () => new Date(NOW).toISOString() };
 const FixedDate = class extends Date { static now() { return NOW; } };
 const C = new Function('$input', '$execution', '$now', '$', 'Date', read('config.js'))(one({ mode: 'live' }), { mode: 'test' }, $now, () => one({}), FixedDate)[0].json;
+C.uk_job_code = { ...C.uk_job_code, enabled: true, new_entrant: true };   // the public copy ships the UK job code check off
 let fails = 0;
 const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAIL ') + msg); if (!cond) fails++; };
 
@@ -18,18 +19,19 @@ const AP = C.sources.apify, I = AP.indeed, plan = read('sources_plan.js');
 const qLine = (plan.match(/const indeedQ = [^\n]+/) || [''])[0];
 const indeedQ = qLine ? new Function('I', qLine + '\nreturn indeedQ;')(I) : () => I.queries;
 const uk = indeedQ('UK'), uae = indeedQ('UAE'), ksa = indeedQ('Saudi Arabia');
-ok(!!qLine && !uk.includes('account manager') && !uk.includes('account executive') && ['account manager', 'account executive'].every(q => uae.includes(q) && ksa.includes(q)),
-  'Indeed: the SALES queries go only on the UAE and Saudi Arabia turns; the UK turn leaves them out');
-ok(uk.length === I.queries.length - 2 && uae.length === I.queries.length && I.max_results === 60 && I.est_usd_per_run === 0.033,
-  'Indeed: same max_results and cost per run (a UK run asks two queries fewer)');
+ok(!!qLine && !uk.includes('account executive') && ['account manager', 'account executive'].every(q => uae.includes(q) && ksa.includes(q)),
+  'Indeed: the SALES queries go only on the UAE and Saudi Arabia turns; the UK turn never asks Account Executive (12 Dec 2026: its own list)');
+ok(uk === I.uk_queries && uae.length === I.queries.length && I.max_results === 60 && I.est_usd_per_run === 0.033,
+  'Indeed: same max_results and cost per run; the UK turn asks the UK list (12 Dec 2026)');
 ok(/query: JSON\.stringify\(indeedQ\(market\)\)/.test(plan) && /const fq = indeedQ\(market\)/.test(plan), 'Plan Sources uses the per-market queries for Indeed and its fallback');
 const s2 = AP.searches.find(s => s.name === 'Sales2');
 ok(!!s2 && !!s2.retired && /\.filter\(x => !x\.retired\)/.test(plan), 'Sales2 is marked retired and Plan Sources never runs a retired search');
 const runs = AP.searches.filter(s => !s.retired).flatMap(s => s.markets.map(m => s.name + ' ' + m));
-ok(!runs.some(r => /^Sales2/.test(r)) && runs.includes('Sales4 UAE') && runs.includes('Sales4 Saudi Arabia') && !AP.searches.filter(s => !s.retired && s.markets.includes('UK')).some(s => s.titles.includes('Account Executive') || s.titles.includes('Account Manager')),
-  'Apify LinkedIn: no UK search asks for Account Executive or Account Manager; the Gulf Sales4 search stays');
-const liUK = C.sources.linkedin.searches.find(s => s.market === 'UK');
-ok(!liUK.titles.includes('Account Executive') && liUK.titles.includes('Marketing Automation') && liUK.titles.length === 5, 'LinkedIn public search UK: Account Executive replaced by Marketing Automation (same number of titles)');
+ok(!runs.some(r => /^Sales2/.test(r)) && runs.includes('Sales4 UAE') && runs.includes('Sales4 Saudi Arabia') && !AP.searches.filter(s => !s.retired && s.markets.includes('UK')).some(s => s.titles.includes('Account Executive')),
+  'Apify LinkedIn: no UK search asks for Account Executive (12 Dec 2026: Account Manager is the 3556 lane); the Gulf Sales4 search stays');
+const liUKs = C.sources.linkedin.searches.filter(s => s.market === 'UK'), liUK = liUKs[0];
+ok(!liUKs.some(s => s.titles.includes('Account Executive') || s.titles.includes('Marketing Automation')) && /London/.test(liUK.location) && liUK.titles.includes('GTM Engineer'),
+  'LinkedIn public search UK (12 Dec 2026): the core lane in London first; no Account Executive or Marketing Automation');
 ok(AP.searches.filter(s => !s.retired).reduce((n, s) => n + s.markets.length, 0) < AP.searches.reduce((n, s) => n + s.markets.length, 0), 'Apify: one search URL fewer a run (cost does not rise)');
 
 // ---- item 3: your own Job Links ----
@@ -55,7 +57,7 @@ if (F) {
   if (process.env.DEBUG) console.log(JSON.stringify((F.postings || []).map(p => [p.job_id, p.location_note])), JSON.stringify(F.holds.map(h => h.reason)));
   const kept = id => (F.postings || []).find(p => p.job_id === id);
   const note = id => (kept(id) || {}).location_note || '';
-  ok(kept('am') && /SALES track: Gulf only.*your own Job Link, kept/i.test(note('am')) && !kept('am2'), 'own UK Account Manager link kept with the SALES Gulf-only note; the same role from a search is held');
+  ok(kept('am') && kept('am2') && !/SALES track: Gulf only/i.test(note('am') + note('am2')), 'a UK Account Manager title goes to the 3556 checker (12 Dec 2026): kept from a search too, no Gulf-only note');
   ok(kept('bi') && /Excluded title \(bi analyst\): your own Job Link, kept\./.test(note('bi')) && !kept('bi2'), 'own BI Analyst link kept with "Excluded title (bi analyst)"; otherwise dropped');
   ok(kept('fa') && /Excluded title \(financial analyst\)/.test(note('fa')) && !kept('fa2'), 'own link with a title dropped on 3 Dec (financial analyst) kept with the note');
   ok(kept('ra') && /Excluded title \(reporting analyst\)/.test(note('ra')), 'own Reporting Analyst link kept with the note');

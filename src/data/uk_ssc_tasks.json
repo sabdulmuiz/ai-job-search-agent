@@ -1,0 +1,1112 @@
+{
+ "codes": {
+  "2132": {
+   "2132/01": {
+    "tasks": [
+     "Manage information and records",
+     "Ensure the security, including cyber security of all information disseminated and stored",
+     "Validate and manage information in both digital and hard copy formats",
+     "Manage databases and records to keep organisational information accurate and accessible",
+     "Classify, collate, and catalogue information using special computer applications",
+     "Manage and distribute information resources to ensure data accessibility",
+     "Ensure compliance with information management protocols and procedures among all…",
+     "Deliver effective control of all digital and hard copy information recorded in the scope…",
+     "Plan, coordinate, and implement security measures to safeguard information in computer…",
+     "Store information throughout all stages of a project or asset",
+     "Organise and store paperwork, documents and computer-based information",
+     "Oversee backup systems for data protection"
+    ],
+    "title": "IT information managers"
+   },
+   "2132/02": {
+    "tasks": [
+     "Develop a compelling product vision and strategy with teams and stakeholders",
+     "Develop an expert understanding of users' needs and champion these in product delivery",
+     "Develop and prioritise the product backlog, create user stories, and make evidence-based…",
+     "Set measurable goals for a product and report against these to demonstrate progress",
+     "Create timelines and roadmaps for product development",
+     "Oversee all aspects of product development and marketing to ensure its success",
+     "Analyse user feedback",
+     "Use the best available data to make informed decisions",
+     "Juniper Vale market research to identify the preferences and needs of the target audience",
+     "Collect user feedback",
+     "Juniper Vale market research to assess competitors' products and the performance of existing…",
+     "Present new ideas and features to stakeholders"
+    ],
+    "title": "IT product managers"
+   },
+   "2132/03": {
+    "tasks": [
+     "Manage and maintain quality levels in service delivery",
+     "Supervise the delivery of a quality service that supports the department in achieving…",
+     "Address IT issues by prioritising in response to customer service level agreements",
+     "Develop and implement IT service improvement plans to meet colleagues' requirements with…",
+     "Respond to technology service incidents using agreed service management practices",
+     "Manage staff to optimise performance and service delivery",
+     "Develop the use of IT to improve service delivery",
+     "Manage daily operations of the department, including workflow analysis and priority…",
+     "Manage technical staff working within a team",
+     "Support and troubleshoot IT systems to maintain operational efficiency",
+     "Act as a link between technical teams and project delivery managers",
+     "Define specific performance goals and deadlines for the department"
+    ],
+    "title": "IT service delivery managers"
+   },
+   "2132/04": {
+    "tasks": [
+     "Manage daily operations of the department, including workflow analysis and priority…",
+     "Direct the work of systems and business analysts, developers, and support specialists",
+     "Analyse information processing needs to plan computer systems",
+     "Establish requirements for new systems or modifications in consultation with staff,…",
+     "Allocate tasks to systems analysts, programmers, and other computer-related workers",
+     "Implement strategic computing initiatives",
+     "Oversee the development of new information systems",
+     "Direct the analysis of complete computer systems",
+     "Oversee the implementation of a new system and manage data migration",
+     "Assess user needs to align IT system functionality",
+     "Consult with users to determine computing needs",
+     "Guide the development and troubleshooting of IT systems to ensure operational efficiency"
+    ],
+    "title": "IT systems managers"
+   },
+   "2132/05": {
+    "tasks": [
+     "Juniper Vale testing on various software applications to detect defects and ensure they are…",
+     "Design testing scenarios to simulate real-world use",
+     "Carry out manual and automated software tests to meet project deadlines",
+     "Juniper Vale different software test types including functional, non-functional, and…",
+     "Design test plans to outline testing procedures",
+     "Test new applications for functionality and performance",
+     "Test programmes for errors to ensure software reliability",
+     "Develop testing and evaluation procedures to ensure software quality",
+     "Report documented software defects to developers",
+     "Use the organisation's software testing tools to identify and report software bugs",
+     "Juniper Vale quality assurance tests to qualify the final product or system against specified…",
+     "Create test scripts for automated testing"
+    ],
+    "title": "IT test managers"
+   },
+   "2132/06": {
+    "tasks": [
+     "Supervise engineers or other staff in the design or implementation of network solutions",
+     "Monitor network performance and troubleshoot problems and outages",
+     "Monitor networks to ensure availability to system users",
+     "Design and maintain secure network infrastructure solutions",
+     "Oversee implementation of network security measures to protect data integrity",
+     "Analyse a network system and make recommendations to optimise performance and efficiencies",
+     "Develop network security measures including firewalls and security audits",
+     "Develop plans and budgets for replacing network equipment",
+     "Develop procedures to track, project, or report network availability, reliability,…",
+     "Secure network systems by establishing policies and monitoring access",
+     "Implement security protocols to ensure communications networks are secure",
+     "Implement solutions for network problems"
+    ],
+    "title": "Network managers"
+   },
+   "2132/07": {
+    "tasks": [
+     "Recruit, employ, train, and supervise staff to deliver software projects",
+     "Supervise programmers in their development tasks",
+     "Direct the work of systems and business analysts, developers, and support specialists",
+     "Manage daily operations of the department, including workflow analysis and priority…",
+     "Establish requirements for new systems or modifications in consultation with staff,…",
+     "Make staffing decisions to support software project delivery",
+     "Allocate tasks to systems analysts, programmers, and other computer-related workers",
+     "Define specific performance goals and deadlines for the department",
+     "Develop testing and evaluation procedures to ensure software quality",
+     "Review work plans to schedule specific project activities",
+     "Direct programming and documentation processes for software systems",
+     "Manage, motivate, develop, and ensure the well-being of staff"
+    ],
+    "title": "Software development managers"
+   },
+   "2132/08": {
+    "tasks": [
+     "Recruit, employ, train, and supervise staff to provide technical support services",
+     "Monitor, record and respond to requests for support",
+     "Manage daily operations of the department, including workflow analysis and priority…",
+     "Solve IT-related user problems",
+     "Make staffing decisions to provide effective technical support",
+     "Manage, support and train technical and field staff",
+     "Manage technical staff working within a team",
+     "Supervise and coordinate activities of technicians and technical assistants",
+     "Troubleshoot hardware, software, or network problems",
+     "Manage professional staff to ensure quality service and support",
+     "Resolve IT technical issues using appropriate tools and technologies",
+     "Support and troubleshoot IT systems to maintain operational efficiency"
+    ],
+    "title": "Technical support managers"
+   },
+   "2132/09": {
+    "tasks": [
+     "Devise plans to implement and improve IT infrastructure and application change projects,…",
+     "Recruit, employ, train, and supervise staff to maintain IT operations",
+     "Oversee IT security operations",
+     "Carry out administrative or managerial functions, such as taking responsibility for a…",
+     "Make staffing decisions to manage IT technical operations",
+     "Recruit, employ, train, and supervise staff to manage IT technical operations",
+     "Develop and implement IT service improvement plans to meet colleagues' requirements with…",
+     "Advise senior managers on how to plan for their future IT needs",
+     "Develop and manage IT security protocols",
+     "Recruit, employ, train, and supervise staff to maintain IT systems",
+     "Design and maintain secure network infrastructure solutions",
+     "Make staffing decisions to maintain IT systems"
+    ],
+    "title": "IT infrastructure managers"
+   }
+  },
+  "2133": {
+   "2133/01": {
+    "tasks": [
+     "Research and develop new technologies",
+     "Develop computational methods to solve problems in science, engineering, business, or…",
+     "Develop new technology by applying theoretical expertise and innovation in computer…",
+     "Use computer simulations and mathematical modelling in research and development work",
+     "Analyse problems to develop solutions involving computer hardware and software",
+     "Perform computations and apply methods of numerical analysis to data",
+     "Design software systems using scientific analysis and mathematical models",
+     "Analyse and evaluate data by performing complex calculations using computers",
+     "Analyse and review computer programmes applying knowledge of computer capabilities and…",
+     "Use computer modelling software to analyse data and predict outcomes for specific…",
+     "Research new technologies and identify opportunities for application within the business",
+     "Write new functions or applications in programming languages to juniper vale analyses"
+    ],
+    "title": "Computer analysts and scientists"
+   },
+   "2133/02": {
+    "tasks": [
+     "Develop data models",
+     "Develop database architectural strategies at modelling, design, and implementation…",
+     "Identify organisational information requirements and model data solutions using…",
+     "Map out the conceptual design for a planned database",
+     "Develop data models for metadata tables, views, and related database structures",
+     "Maintain standards for data architectures, models, tools, and databases",
+     "Refine the logical design so that it can be translated into a specific data model",
+     "Design technical roadmaps for data life-cycles ensuring appropriate support and business…",
+     "Document and communicate database schemas using accepted notations",
+     "Document database architectures",
+     "Revise company's data definitions as specified in the data dictionary",
+     "Design databases for business applications with focus on scalability and security"
+    ],
+    "title": "Data architects"
+   },
+   "2133/03": {
+    "tasks": [
+     "Set up and maintain automated data processes",
+     "Develop and architect robust data sourcing and processing systems for the organisation",
+     "Structure, clean, and manipulate data, and design and oversee its collection and…",
+     "Develop and implement methods and systems for acquiring, compiling, synthesising,…",
+     "Develop data warehouse process models, including sourcing, loading, transformation, and…",
+     "Map data between source systems, data warehouses, and data marts",
+     "Implement data extraction procedures from systems like administration, billing, or claims",
+     "Ensure data engineering work complies with organisational data governance policies,…",
+     "Build and maintain databases to support organisational operations and data management",
+     "Manage infrastructure and data pipelines to support moving code into production",
+     "Analyse system performance or operational requirements to optimise data processing…",
+     "Identify, evaluate and implement external services and tools to support data validation…"
+    ],
+    "title": "Data engineers"
+   },
+   "2133/04": {
+    "tasks": [
+     "Develop proposed solution designs, including system architecture",
+     "Design the architecture of the components of an application",
+     "Verify stability, interoperability, portability, security, and scalability of system…",
+     "Participate in architectural planning and design",
+     "Analyse business and technical requirements to select and specify appropriate technology…",
+     "Define system standards to meet design constraints",
+     "Identify system data, hardware, or software components required to meet user needs",
+     "Develop detailed designs for new systems and products",
+     "Make recommendations on system component use for IT architecture and security",
+     "Define objectives, scope, issues, or organisational impact of information systems",
+     "Select appropriate design solutions with engineers or software developers",
+     "Clarify a client's system specifications"
+    ],
+    "title": "IT systems architects"
+   },
+   "2133/05": {
+    "tasks": [
+     "Analyse business problems with stakeholders to clarify requirements",
+     "Analyse business models to identify IT system requirements",
+     "Collect detailed requirements from clients and users for IT projects",
+     "Distinguish, analyse and document business requirements and manage those requirements…",
+     "Analyse business processes to identify opportunities for improvement",
+     "Analyse client's business processes and recommend solutions for their problems and needs",
+     "Analyse IT requirements within companies and give independent and objective advice on…",
+     "Consult with managers to identify specific business needs",
+     "Assess and document the drivers, costs, benefits and impacts of a proposed business change",
+     "Assess user needs to align IT system functionality",
+     "Identify organisational needs for new computer applications",
+     "Produce written documentation to support IT business analysis work"
+    ],
+    "title": "IT business analysts"
+   },
+   "2133/06": {
+    "tasks": [
+     "Develop proposed solution designs, including system architecture",
+     "Design the architecture of the components of an application",
+     "Analyse business and technical requirements to select and specify appropriate technology…",
+     "Develop detailed designs for new systems and products",
+     "Participate in architectural planning and design",
+     "Make architectural judgements and solve design problems",
+     "Communicate effectively with a range of stakeholders, both technical and non-technical,…",
+     "Select appropriate design solutions with engineers or software developers",
+     "Design high-quality software solutions",
+     "Develop and implement it solutions by gathering and analysing requirements, designing,…",
+     "Make recommendations on system component use for IT architecture and security",
+     "Collaborate with software developers to design and implement software solutions"
+    ],
+    "title": "IT solutions architects and designers"
+   }
+  },
+  "2134": {
+   "2134/01": {
+    "tasks": [
+     "Plan and detail the setting, rules, and story flow of a new game",
+     "Create original ideas for projects to develop innovative gaming experiences",
+     "Design role-play mechanics for new video games",
+     "Develop design level documentation, including mechanics and guidelines, for projects",
+     "Document all aspects of formal game design using graphical devices like mock-up…",
+     "Create a concept document for the game",
+     "Develop storylines for new video games or game franchises",
+     "Transform a rough idea into a detailed concept",
+     "Collaborate with games development team to meet project needs",
+     "Integrate feedback into the original computer game design",
+     "Adjust game design specifications to reflect project developments",
+     "Balance and adjust gameplay experiences to ensure the product's critical and commercial…"
+    ],
+    "title": "Computer games designers"
+   },
+   "2134/02": {
+    "tasks": [
+     "Write programmes by breaking down specifications into simplest elements and translating…",
+     "Write logical and maintainable software solutions in line with given specifications to…",
+     "Write new programmes to meet customer requirements using current programming languages",
+     "Evaluate and debug software code to ensure functionality",
+     "Test programmes for errors to ensure software reliability",
+     "Correct errors in programmes or databases",
+     "React to problems and correct the programme as necessary",
+     "Write code in programming or scripting languages like PHP or JavaScript",
+     "Maintain systems by monitoring and correcting software defects",
+     "Modify existing programmes to enhance efficiency",
+     "Identify the need for a suitable 'bug fix', appropriate to the severity and priority of…",
+     "Juniper Vale trial runs of software to ensure correct output and instruction accuracy"
+    ],
+    "title": "Computer programmers"
+   },
+   "2134/03": {
+    "tasks": [
+     "Design and develop software systems to meet specific user requirements",
+     "Write logical and maintainable software solutions in line with given specifications to…",
+     "Design high-quality software solutions",
+     "Develop and implement it solutions by gathering and analysing requirements, designing,…",
+     "Write programmes by breaking down specifications into simplest elements and translating…",
+     "Analyse specific user requirements to inform software development",
+     "Convert customer requirements into technical specifications to accurately reflect…",
+     "Develop application-specific software",
+     "Maintain systems by monitoring and correcting software defects",
+     "Write new programmes to meet customer requirements using current programming languages",
+     "Analyse problems to develop solutions involving computer hardware and software",
+     "Collaborate with software developers to design and implement software solutions"
+    ],
+    "title": "Software developers"
+   },
+   "2134/04": {
+    "tasks": [
+     "Analyse specific user requirements to inform software development",
+     "Collect detailed requirements from clients and users for IT projects",
+     "Analyse business and technical requirements to select and specify appropriate technology…",
+     "Assess user needs to align IT system functionality",
+     "Analyse client's business processes and recommend solutions for their problems and needs",
+     "Develop and implement it solutions by gathering and analysing requirements, designing,…",
+     "Produce written documentation to support IT business analysis work",
+     "Analyse business models to identify IT system requirements",
+     "Analyse IT requirements within companies and give independent and objective advice on…",
+     "Analyse problems to develop solutions involving computer hardware and software",
+     "Analyse information processing needs to plan computer systems",
+     "Have technical knowledge to be able to explain what needs doing, to programmers"
+    ],
+    "title": "IT analysts and analyst-programmers"
+   }
+  },
+  "2139": {
+   "2139/01": {
+    "tasks": [
+     "Build and operate a Continuous Integration (CI) system, using version control for source…",
+     "Implement release automation and orchestration using APIs for continuous delivery",
+     "Improve release automation to ensure rapid and safe code deployment by teams",
+     "Script and code in a general purpose language to orchestrate infrastructure",
+     "Automate repeated manual tasks, often using APIs",
+     "Implement a good coverage of monitoring (metrics, logs), ensuring that alerts are…",
+     "Manage infrastructure and data pipelines to support moving code into production",
+     "Develop cloud infrastructure using APIs and enhance it with the latest technologies such…",
+     "Deploy new software applications",
+     "Apply security best practice to the software solution throughout the software…",
+     "Diagnose and fix errors in complex technical systems using automated testing systems to…",
+     "Understand and apply the principle of continual improvement within a blameless culture"
+    ],
+    "title": "DevOps engineers"
+   },
+   "2139/02": {
+    "tasks": [
+     "Analyse IT requirements within companies and give independent and objective advice on…",
+     "Analyse business and technical requirements to select and specify appropriate technology…",
+     "Analyse client's business processes and recommend solutions for their problems and needs",
+     "Provide specialised consultancy services to individuals and companies to enhance their…",
+     "Communicate effectively with a range of stakeholders, both technical and non-technical,…",
+     "Communicate with client organisation staff at all levels to gather project requirements",
+     "Work with clients to determine requirements and define the scope of a project",
+     "Advise clients on technical possibilities for their projects",
+     "Consult with managers to identify specific business needs",
+     "Distinguish, analyse and document business requirements and manage those requirements…",
+     "Report to and advise clients in consultancy roles",
+     "Advise senior managers on how to plan for their future IT needs"
+    ],
+    "title": "IT consultants"
+   },
+   "2139/03": {
+    "tasks": [
+     "Maintain websites to ensure functionality and currency",
+     "Manage website content using content management systems (CMS)",
+     "Update and manage website content to engage with the audience",
+     "Develop or maintain internal or external company websites",
+     "Manage a company CMS, working with developers and editors to ensure it meets…",
+     "Set up or maintain monitoring tools on Web servers or websites",
+     "Manage content online using appropriate tools and techniques",
+     "Monitor website usage data",
+     "Produce and upload textual content and images to the organisation's website",
+     "Determine sources of Web page or server problems",
+     "Develop or implement procedures for ongoing website revision",
+     "Recommend improvements for websites based on user feedback and analytics"
+    ],
+    "title": "Webmasters and website managers"
+   },
+   "2139/04": {
+    "tasks": [
+     "Manage client accounts to maintain and enhance customer relationships",
+     "Develop and manage relationships with clients, colleagues, and senior management to…",
+     "Build long-term client relationships by managing and interpreting their requirements",
+     "Carry out relationship management, liaising with clients such as investment managers,…",
+     "Develop and maintain professional relationships with stakeholders and senior managers",
+     "Communicate with suppliers and clients to manage sales accounts",
+     "Meet clients or account managers to discuss the business objectives and requirements of…",
+     "Act as a link between technical teams and project delivery managers",
+     "Manage relationships between teams and partners to ensure successful IT project delivery",
+     "Manage a client portfolio, aiming to meet targets for acquiring new business",
+     "Address IT issues by prioritising in response to customer service level agreements",
+     "Carry out administrative tasks such as negotiating contracts to establish terms of…"
+    ],
+    "title": "IT account managers"
+   }
+  },
+  "2422": {
+   "2422/01": {
+    "tasks": [
+     "Analyse credit data and financial statements to assess the risk in extending credit or…",
+     "Assess lending risk based on financial data",
+     "Assess loan applications to determine eligibility",
+     "Process credit applications and assess creditworthiness using external sources of…",
+     "Check customer credit ratings",
+     "Juniper Vale credit checks to assess financial reliability",
+     "Review and analyse customer applications, seeking additional information when necessary,…",
+     "Investigate clients' financial and credit status to determine eligibility for finance",
+     "Analyse data to inform financial decision-making",
+     "Generate financial ratios using computer programs to evaluate customers' financial status",
+     "Analyse evidence such as payslips and credit reports to support recommendations",
+     "Compile credit information gathered by investigation"
+    ],
+    "title": "Credit analysts"
+   },
+   "2422/02": {
+    "tasks": [
+     "Analyse client financial information to determine strategies for meeting financial…",
+     "Offer tailored financial advice to clients based on their individual financial situations",
+     "Juniper Vale thorough reviews of your clients' current financial situation, existing…",
+     "Develop a financial plan to meet client objectives and explain product suitability,…",
+     "Discuss financial situations and planning with clients",
+     "Analyse information and prepare plans best suited to individual clients' requirements",
+     "Interview clients to determine clients' assets, liabilities, cash flow, insurance…",
+     "Advise clients on financial matters in person",
+     "Ensure impartial and appropriate financial advice is given",
+     "Explain financial products simply and clearly",
+     "Research clients and markets to provide tailored financial advice",
+     "Create financial planning reports with supporting analysis for clients, ensuring…"
+    ],
+    "title": "Financial advisers, planners and consultants"
+   },
+   "2422/03": {
+    "tasks": [
+     "Analyse data to inform financial decision-making",
+     "Analyse financial information to forecast business, industry, or economic conditions and…",
+     "Analyse financial statements, company results and other business information to assess…",
+     "Analyse and interpret a wide range of financial information for internal and external…",
+     "Utilise various financial modelling techniques for economic analysis",
+     "Analyse financial and non-financial data on competitors, stakeholders, and market…",
+     "Analyse the company's financial performance",
+     "Assess financial performance of clients through detailed analysis and interpretation of…",
+     "Produce rigorous economic analysis to inform decision-making processes using statistical…",
+     "Evaluate the financial performance of target companies",
+     "Assess the financial or capital impact of transactions using financial models",
+     "Perform detailed data analysis and valuation of assets"
+    ],
+    "title": "Financial analysts"
+   },
+   "2422/04": {
+    "tasks": [
+     "Explain the different types of mortgages to clients",
+     "Present and explain various mortgage options to clients based on their financial situation",
+     "Assess which type of mortgage is most suitable for each client",
+     "Assist customers in completing mortgage applications",
+     "Ensure compliance with FCA regulations and procedures",
+     "Assess customer affordability for loans considering potential future changes in interest…",
+     "Explain repayment terms and mortgage protection options to clients",
+     "Ensure impartial and appropriate financial advice is given",
+     "Explain what type of mortgage adviser you are",
+     "Maintain knowledge of real estate law, local economies, fair housing laws, types of…",
+     "Offer mortgage products for clients to choose from",
+     "Analyse new mortgage products and regulatory changes to advise clients accurately"
+    ],
+    "title": "Mortgage advisers and consultants"
+   },
+   "2422/05": {
+    "tasks": [
+     "Arrange insurance cover for clients",
+     "Ensure that clients understand the terms and extent of the cover provided, in line with…",
+     "Gather information from clients to assess their insurance needs and risk profile",
+     "Renew or amend existing insurance policies for clients",
+     "Research insurance companies' policies to find the most suitable options for clients",
+     "Review insurance policies to determine coverage details",
+     "Liaise with underwriters to negotiate policy amendments that align with clients' risk…",
+     "Select a company offering the type of cover requested by the client to underwrite policy",
+     "Deliver and explain policies to policyholders",
+     "Advise clients on navigating the insurance claims process",
+     "Advise clients on risk management and strategies to mitigate risks",
+     "Assess and analyse the complex and changing needs of the insurance market and recommend…"
+    ],
+    "title": "Insurance consultants and executives"
+   }
+  },
+  "2431": {
+   "2431/01": {
+    "tasks": [
+     "Analyse business processes to identify opportunities for improvement",
+     "Analyse client's business processes and recommend solutions for their problems and needs",
+     "Analyse business problems with stakeholders to clarify requirements",
+     "Advise clients on strategies to improve business performance",
+     "Compare current and future state business situations in order to identify the changes…",
+     "Analyse organisational change, communications, information flow, production methods,…",
+     "Analyse organisational changes and advise management on strategic adjustments",
+     "Consult with managers to identify specific business needs",
+     "Identify business issues and use data analysis to propose solutions for decision making",
+     "Analyse data to facilitate organisational change",
+     "Analyse data to provide strategic business insights",
+     "Analyse financial and non-financial data on competitors, stakeholders, and market…"
+    ],
+    "title": "Business analysts and consultants"
+   },
+   "2431/02": {
+    "tasks": [
+     "Advise clients on strategies to improve business performance",
+     "Analyse client's business processes and recommend solutions for their problems and needs",
+     "Provide specialised consultancy services to individuals and companies to enhance their…",
+     "Discuss challenges and opportunities with decision-makers to define the initial scope of…",
+     "Present these options and recommendations to clients and senior management",
+     "Report to and advise clients in consultancy roles",
+     "Analyse organisational changes and advise management on strategic adjustments",
+     "Consult with managers to identify specific business needs",
+     "Consult with clients to understand their specific needs and preferences",
+     "Form hypotheses and solutions for management consultancy projects",
+     "Identify organisational issues to improve business efficiency",
+     "Analyse organisational change, communications, information flow, production methods,…"
+    ],
+    "title": "Management advisers and consultants"
+   },
+   "2431/03": {
+    "tasks": [
+     "Analyse and classify risks and investments to assess their potential impacts on companies",
+     "Carry out risk assessments by identifying, describing and estimating risks affecting the…",
+     "Identify, analyse and develop responses to commercial risks",
+     "Juniper Vale risk assessments and develop strategies to manage, mitigate, and transfer risks",
+     "Produce reports outlining findings and explaining risk positions",
+     "Write bespoke risk assessments and reports for clients, with clear recommendations on…",
+     "Identify potential risks to an organisation's assets and earning capacity",
+     "Analyse operational business risks using analytics",
+     "Juniper Vale statistical analyses to quantify risk using statistical analysis software",
+     "Use data analysis tools to process or produce reliable analysis, interpretation, and…",
+     "Analyse data to inform financial decision-making",
+     "Assess the severity of financial risks by conducting targeted research"
+    ],
+    "title": "Risk analysts"
+   }
+  },
+  "2432": {
+   "2432/01": {
+    "tasks": [
+     "Negotiate contracts with customers and suppliers to maximise profit margins",
+     "Negotiate contracts with customers and suppliers to secure favourable terms",
+     "Negotiate contracts with customers and suppliers to expand business opportunities",
+     "Demonstrate commercial awareness and identify new opportunities for business growth and…",
+     "Manage projects to meet budget and finance targets, considering wider commercial…",
+     "Oversee delivery of agreed projects or programmes of work to meet commercial objectives",
+     "Identify, analyse and develop responses to commercial risks",
+     "Make informed managerial decisions that manage risk, drive sales and profitability,…",
+     "Manage teams to achieve financial project goals",
+     "Manage the financial aspects of business transactions",
+     "Carry out administrative or managerial functions, such as taking responsibility for a…",
+     "Liaise with departments to negotiate costs and commercial issues"
+    ],
+    "title": "Commercial managers"
+   },
+   "2432/02": {
+    "tasks": [
+     "Develop and implement marketing plans, advertising strategies, direct marketing efforts,…",
+     "Identify and develop a marketing strategy based on establishment objectives, market…",
+     "Develop marketing strategies to enhance brand visibility and increase market share",
+     "Implement marketing campaigns",
+     "Coordinate marketing activities to enhance brand visibility and engagement",
+     "Plan and coordinate advertising campaigns and sales promotions",
+     "Lead marketing and promotional activities to increase awareness, informed by competitor…",
+     "Coordinate marketing activities to support business growth and client acquisition",
+     "Develop creative and trend-aware branding strategies to promote brands",
+     "Create awareness of the brand being marketed",
+     "Manage marketing budgets",
+     "Manage the execution of product and service launches"
+    ],
+    "title": "Marketing managers"
+   }
+  },
+  "2433": {
+   "2433/01": {
+    "tasks": [
+     "Use mathematical modelling techniques and statistical concepts to determine probability…",
+     "Understand and use complex mathematical formulae in advanced statistics and modelling",
+     "Calculate possible insurance risks",
+     "Juniper Vale statistical analyses to quantify risk using statistical analysis software",
+     "Ascertain premium rates required to ensure payment of future benefits",
+     "Analyse data using mathematical and statistical methods to identify trends",
+     "Determine cash reserves and liabilities necessary for future benefits",
+     "Construct probability tables for events like fires, natural disasters, and unemployment,…",
+     "Analyse and evaluate data by performing complex calculations using computers",
+     "Analyse statistical data to calculate specific metrics, such as accident rates for…",
+     "Prepare data for use in mathematical models and ensure its quality and accuracy",
+     "Gather, analyse and interpret data relevant to insurance products and services"
+    ],
+    "title": "Actuaries and actuarial analysts"
+   },
+   "2433/02": {
+    "tasks": [
+     "Analyse problems using micro, macro, and statistical techniques",
+     "Develop economic models to predict future economic outcomes",
+     "Evaluate results to draw robust statistical and economic conclusions",
+     "Produce rigorous economic analysis to inform decision-making processes using statistical…",
+     "Analyse national and international data using specialist software to identify economic…",
+     "Assess past and present economic issues and trends",
+     "Develop forecasts using econometric and financial modelling techniques",
+     "Analyse data patterns to form insights and make policy recommendations",
+     "Analyse data using mathematical and statistical methods to identify trends",
+     "Provide economic advice and analysis to inform the formulation of government policies…",
+     "Analyse movements in the economies of relevant countries to predict market impacts",
+     "Study the socioeconomic impacts of new public policies, including proposed legislation,…"
+    ],
+    "title": "Economists"
+   },
+   "2433/03": {
+    "tasks": [
+     "Address the relationships of quantities, magnitudes, and forms through the use of…",
+     "Juniper Vale original mathematics research",
+     "Formulate novel mathematical principles to solve complex theoretical problems",
+     "Understand and use complex mathematical formulae in advanced statistics and modelling",
+     "Undertake research to advance knowledge in specific fields",
+     "Analyse data to develop mathematical models",
+     "Juniper Vale long-range research in specific theoretical and applied domains",
+     "Examine theories of probability and inference to discover mathematical bases for new or…",
+     "Keep up to date with new mathematical developments",
+     "Identify solutions by learning and applying new methods, for example designing…",
+     "Assemble sets of mathematical assumptions for analysis",
+     "Perform computations and apply methods of numerical analysis to data"
+    ],
+    "title": "Mathematicians"
+   },
+   "2433/04": {
+    "tasks": [
+     "Analyse large-scale data sets to identify patterns and insights",
+     "Analyse data to develop mathematical models",
+     "Structure, clean, and manipulate data, and design and oversee its collection and…",
+     "Use programming languages and tools to manipulate and visualize data",
+     "Develop statistical models or simulations using statistical or modelling software",
+     "Prepare data for use in mathematical models and ensure its quality and accuracy",
+     "Manipulate large sets of data using statistical software to prepare for analysis",
+     "Utilise critical thinking, analytical, and statistical skills to evaluate and interpret…",
+     "Validate and test models to ensure adequacy",
+     "Use data modelling and evaluation methods to find patterns and predict new instances",
+     "Analyse data to offer advanced insights and interpretations",
+     "Create and handle datasets for analysis, ensuring data quality and privacy"
+    ],
+    "title": "Statistical data scientists"
+   },
+   "2433/05": {
+    "tasks": [
+     "Collect and analyse the data using suitable statistical methodologies and techniques",
+     "Analyse and interpret data to draw conclusions",
+     "Determine whether statistical methods are appropriate based on user needs or research…",
+     "Utilise critical thinking, analytical, and statistical skills to evaluate and interpret…",
+     "Analyse and interpret data using statistical software to answer research questions",
+     "Manipulate large sets of data using statistical software to prepare for analysis",
+     "Collate statistical data",
+     "Compile statistical data and generate detailed reports",
+     "Identify relationships and trends or any factors that could affect the results of research",
+     "Use data analysis tools to process or produce reliable analysis, interpretation, and…",
+     "Analyse data to offer advanced insights and interpretations",
+     "Apply sampling techniques to determine groups to be surveyed or use complete enumeration…"
+    ],
+    "title": "Statisticians"
+   }
+  },
+  "2434": {
+   "2434/01": {
+    "tasks": [
+     "Analyse intelligence information to identify threats and opportunities",
+     "Analyse and interpret intelligence data using specific analytical techniques",
+     "Collate and validate intelligence",
+     "Interpret intelligence reports",
+     "Evaluate and disseminate intelligence by assessing large data volumes and searching…",
+     "Integrate and correlate information from various sources to judge if an indicator…",
+     "Prepare comprehensive written reports based on research, collection, and analysis of…",
+     "Use intelligence to advance complex investigations, including in-depth research and data…",
+     "Analyse information to identify risks to the public, colleagues, and other agencies",
+     "Gather information from a variety of resources, including law enforcement databases",
+     "Analyse criminal activities to identify patterns related to narcotics, money laundering,…",
+     "Deliver information in formal reports to government customers"
+    ],
+    "title": "Intelligence analysts"
+   },
+   "2434/02": {
+    "tasks": [
+     "Research and gather information for media and entertainment projects",
+     "Research, verify and collate evidence and information from sources like the internet,…",
+     "Research background information to prepare for interviews or programmes",
+     "Research production topics using various informational sources",
+     "Research stories for news or entertainment",
+     "Carrying out background research and presenting findings",
+     "Gather information on news subjects through research, interviews, and observation",
+     "Research and organise projects to meet tight deadlines",
+     "Carrying out research, often as part of a team",
+     "Juniper Vale internet research to evaluate and check proposals or content",
+     "Juniper Vale research for a shoot",
+     "Investigate leads to research and develop story ideas"
+    ],
+    "title": "Researchers in media and entertainment"
+   }
+  },
+  "2440": {
+   "2440/01": {
+    "tasks": [
+     "Apply change management strategies, effectively communicating and supporting change…",
+     "Assess and document the drivers, costs, benefits and impacts of a proposed business change",
+     "Analyse organisational changes and advise management on strategic adjustments",
+     "Compare current and future state business situations in order to identify the changes…",
+     "Manage and lead ongoing change to meet future requirements",
+     "Identify and analyse stakeholders impacted by a proposed change",
+     "Manage and mitigate resistance to change by identifying stakeholders, assessing change…",
+     "Propose organisational changes to meet strategic objectives",
+     "Guide staff through the process of implementing organisational changes",
+     "Manage change to minimise disruption to core activities during implementation",
+     "Analyse business processes to identify opportunities for improvement",
+     "Assess and communicate financial and non-financial benefits of improvement projects"
+    ],
+    "title": "Business change managers"
+   },
+   "2440/02": {
+    "tasks": [
+     "Apply good clinical practice (GCP) regulations and corporate ethics to ensure patients'…",
+     "Oversee participant enrolment, ensuring informed consent is obtained and documented",
+     "Maintain Trial Master Files (TMFs) and ensure confidentiality and traceability of…",
+     "Monitor compliance with regulations in clinical research projects",
+     "Screen potential subjects to determine their suitability as study participants",
+     "Coordinate with doctors, consultants, and investigators to juniper vale clinical trials",
+     "Maintain accurate records",
+     "Assess eligibility by reviewing medical records",
+     "Coordinate with the ethics committee to safeguard trial participants' rights, safety,…",
+     "Record adverse event and side effect data",
+     "Identify protocol issues in clinical trials to ensure compliance and accuracy",
+     "Create adverse event reports and ethics committee documents"
+    ],
+    "title": "Clinical trials coordinators"
+   },
+   "2440/03": {
+    "tasks": [
+     "Juniper Vale risk assessments and develop strategies to manage, mitigate, and transfer risks",
+     "Carry out risk assessments by identifying, describing and estimating risks affecting the…",
+     "Design and implement an organisation-wide risk management process to identify and manage…",
+     "Identify potential risks to an organisation's assets and earning capacity",
+     "Implement and monitor risk management strategies to mitigate potential risks",
+     "Identify effective mitigation measures for the risk management process",
+     "Implement risk management procedures",
+     "Implement risk-assessment methodologies to identify and mitigate potential risks",
+     "Identify and assess risks, escalating issues where necessary to meet company guidelines",
+     "Anticipate, assess and support the prioritisation of risks, threats and potential…",
+     "Make business continuity plans for risk management",
+     "Identify, analyse and develop responses to commercial risks"
+    ],
+    "title": "Risk managers"
+   },
+   "2440/04": {
+    "tasks": [
+     "Facilitate the adoption of new practices and promote organisational change towards…",
+     "Support continuous improvement activity within the organisation",
+     "Use advanced facilitation techniques to support teams in achieving outcomes during…",
+     "Work collaboratively with cross-functional teams to achieve organisational goals",
+     "Coach team members to enhance their skills and performance",
+     "Guide staff through the process of implementing organisational changes",
+     "Support organisational adaptation to internal or external change",
+     "Facilitate multi-functional workshops to drive capability development",
+     "Facilitate team formation and lead decision-making processes",
+     "Plan and run coaching sessions to enhance team performance",
+     "Critically analyse and develop coaching and mentoring capabilities to support…",
+     "Explore new ways of working as part of an agile team to rapidly respond to changing user…"
+    ],
+    "title": "Agile coaches and scrum masters"
+   }
+  },
+  "3133": {
+   "3133/01": {
+    "tasks": [
+     "Build and maintain databases to support organisational operations and data management",
+     "Develop computer databases to meet organisational needs",
+     "Monitor and manage user access and security",
+     "Configure security settings and access permissions for specific groups or individuals",
+     "Manage and test backup and recovery plans",
+     "Manage database access permissions based on user roles and security requirements",
+     "Modify existing databases and database management systems",
+     "Design databases for business applications with focus on scalability and security",
+     "Develop databases",
+     "Implement security systems to protect data integrity",
+     "Manage the security and disaster recovery aspects of a database",
+     "Install and test new versions of the database management system (DBMS)"
+    ],
+    "title": "Database administrators"
+   },
+   "3133/02": {
+    "tasks": [
+     "Maintain websites to ensure functionality and currency",
+     "Manage website content using content management systems (CMS)",
+     "Produce and upload textual content and images to the organisation's website",
+     "Update and manage website content to engage with the audience",
+     "Proofread web content to ensure accuracy and clarity",
+     "Input content into a client’s content management software (CMS), if required",
+     "Manage content online using appropriate tools and techniques",
+     "Proofread and edit online text, including social media content",
+     "Manage and update information and engage with users on social media sites such as X,…",
+     "Write and edit web copy to enhance user engagement and site functionality",
+     "Edit web content using appropriate software",
+     "Update the company's social media sites with relevant content"
+    ],
+    "title": "Web content technicians"
+   }
+  },
+  "3543": {
+   "3543/00": {
+    "tasks": [
+     "Ensure project schedules are maintained",
+     "Monitor project milestones and deliverables",
+     "Use project management principles and tools to scope, plan, monitor, and report on…",
+     "Carry out monitoring and control activities to track the progress of the project",
+     "Create project timetables to ensure timely completion",
+     "Manage project administration from proposal through to completion to ensure delivery…",
+     "Provide project documentation for administrative support",
+     "Use project management tools to plan, organise and manage resources, monitor progress,…",
+     "Coordinate with teams to facilitate effective project management",
+     "Provide verbal or written project status reports to project teams, management,…",
+     "Write detailed reports on project progress for stakeholders",
+     "Monitor ongoing projects and evaluate their outcomes against predefined objectives"
+    ],
+    "title": "Project support officers"
+   }
+  },
+  "3544": {
+   "3544/00": {
+    "tasks": [
+     "Manipulate, analyse and interpret complex data sets relating to the employer's business",
+     "Analyse and interpret data to draw conclusions",
+     "Analyse data to support decision-making processes",
+     "Use data analysis tools to process or produce reliable analysis, interpretation, and…",
+     "Analyse large-scale data sets to identify patterns and insights",
+     "Structure, clean, and manipulate data, and design and oversee its collection and…",
+     "Collect and analyse the data using suitable statistical methodologies and techniques",
+     "Analyse data to offer advanced insights and interpretations",
+     "Analyse data to provide strategic business insights",
+     "Draw conclusions and recommend an appropriate response, offer guidance or interpretation…",
+     "Complete data analysis tasks using spreadsheets and specialist software",
+     "Monitor and audit data quality to ensure accuracy and reliability"
+    ],
+    "title": "Data analysts"
+   }
+  },
+  "3549": {
+   "3549/01": {
+    "tasks": [
+     "Carry out general administrative tasks to support the day-to-day running of the department",
+     "Perform administrative tasks necessary for business operations",
+     "Perform administrative tasks relevant to the job role",
+     "Carry out administrative tasks, such as accepting orders, organising appointments or…",
+     "Carry out administrative tasks, such as answering telephone calls, filing court…",
+     "Carry out administrative support tasks, such as proofreading, transcribing handwritten…",
+     "Enter information into databases",
+     "Provide administrative support in departments such as finance or HR",
+     "Record information and update paperwork in filing systems",
+     "Provide administrative support to managerial staff and heads of organisations",
+     "Perform and ensure the discharge of administrative duties (for example budget control,…",
+     "Produce documents to support business operations"
+    ],
+    "title": "Business support officers"
+   },
+   "3549/02": {
+    "tasks": [
+     "Distinguish, analyse and document business requirements and manage those requirements…",
+     "Analyse business and technical requirements to select and specify appropriate technology…",
+     "Analyse business problems with stakeholders to clarify requirements",
+     "Analyse IT requirements within companies and give independent and objective advice on…",
+     "Analyse business models to identify IT system requirements",
+     "Analyse client's business processes and recommend solutions for their problems and needs",
+     "Assess user needs to align IT system functionality",
+     "Analyse business processes to identify opportunities for improvement",
+     "Compare current and future state business situations in order to identify the changes…",
+     "Examine existing IT systems to assess their efficiency",
+     "Model business processes using relevant techniques",
+     "Prioritise and document these requirements using relevant techniques"
+    ],
+    "title": "Business systems analysts"
+   },
+   "3549/03": {
+    "tasks": [
+     "Manage contracts to ensure compliance with agreements",
+     "Evaluate and monitor contract performance to ensure compliance with contractual…",
+     "Evaluate contract terms, conditions, and obligations to ensure delivery and supplier…",
+     "Implement procurement and contract management procedures",
+     "Negotiate contracts with customers and suppliers to secure favourable terms",
+     "Negotiate tender and contract terms and conditions to meet both client and company needs",
+     "Utilise different types of documentation and terminology in the commercial contract…",
+     "Review purchase order claims and contracts for conformance to company policy",
+     "Assist in implementing new contracts within the organisation",
+     "Review contracts, tenancy agreements, and prepare related correspondence",
+     "Carry out administrative tasks such as negotiating contracts to establish terms of…",
+     "Resolve issues with sub-contractors and suppliers"
+    ],
+    "title": "Contract officers"
+   },
+   "3549/04": {
+    "tasks": [
+     "Record illnesses and treatments using clinical coding",
+     "Translate medical information from patient records into alphanumeric codes using the…",
+     "Input clinical codes onto the patient administration systems accurately and in a timely…",
+     "Identify and compile patient data using standard classification systems",
+     "Ensure data on Clinical Record Forms matches patient medical notes",
+     "Maintain patient confidentiality",
+     "Maintain accurate and confidential patient or client records",
+     "Collate missing clinical data, such as case notes, histopathology, and investigation…",
+     "Code data prior to computer entry using lists of codes",
+     "Locate missing information by contacting medical secretaries or pulling case notes and…",
+     "Review and update patient records to ensure accuracy",
+     "Use various it systems and applications, such as patient information systems, medicode,…"
+    ],
+    "title": "Clinical coders"
+   },
+   "3549/05": {
+    "tasks": [
+     "Maintain Trial Master Files (TMFs) and ensure confidentiality and traceability of…",
+     "Carry out a variety of administrative tasks including data entry, scheduling, and…",
+     "Maintain accurate records",
+     "Apply good clinical practice (GCP) regulations and corporate ethics to ensure patients'…",
+     "Enter data from analysis of medical tests or clinical results into computer for storage",
+     "Arrange appointments, procedures, or inpatient stays for subjects as required by study…",
+     "Close down trial sites on completion of the trial",
+     "Coordinate with doctors, consultants, and investigators to juniper vale clinical trials",
+     "Monitor compliance with regulations in clinical research projects",
+     "Set up the trial sites ensuring each centre has the necessary trial materials, including…",
+     "Offer support and information to clinical monitoring teams",
+     "Create adverse event reports and ethics committee documents"
+    ],
+    "title": "Clinical trials administrators"
+   },
+   "3549/06": {
+    "tasks": [
+     "Coordinate with doctors, consultants, and investigators to juniper vale clinical trials",
+     "Collect and record data for analysis and research purposes",
+     "Monitor compliance with regulations in clinical research projects",
+     "Ensure data on Clinical Record Forms matches patient medical notes",
+     "Collate, map, and monitor data from research",
+     "Identify protocol issues in clinical trials to ensure compliance and accuracy",
+     "Oversee participant enrolment, ensuring informed consent is obtained and documented",
+     "Recruit research participants",
+     "Create adverse event reports and ethics committee documents",
+     "Review patient records for clinical research projects",
+     "Arrange appointments, procedures, or inpatient stays for subjects as required by study…",
+     "Assess eligibility by reviewing medical records"
+    ],
+    "title": "Research coordinators"
+   }
+  },
+  "3552": {
+   "3552/00": {
+    "tasks": [
+     "Achieve sales targets",
+     "Achieve performance and sales targets by implementing effective strategies",
+     "Contact new or existing customers to discuss how specific products or services can meet…",
+     "Explain products, services, and prices, and answer customer queries",
+     "Provide pre-sales technical assistance and product education",
+     "Build and maintain valuable relationships with clients to enhance business partnerships",
+     "Persuade clients to purchase company products",
+     "Present the product or service favourably and in a structured professional way…",
+     "Provide expert advice on specific products and services to customers",
+     "Contact prospective customers to present information and explain available services",
+     "Manage a client portfolio, aiming to meet targets for acquiring new business",
+     "Seek sales of new or additional services or products"
+    ],
+    "title": "Business sales executives"
+   }
+  },
+  "3554": {
+   "3554/01": {
+    "tasks": [
+     "Develop and implement marketing plans, advertising strategies, direct marketing efforts,…",
+     "Identify and develop a marketing strategy based on establishment objectives, market…",
+     "Implement marketing campaigns",
+     "Plan and coordinate advertising campaigns and sales promotions",
+     "Understand the target audience and business focus for advertisements",
+     "Develop marketing strategies to enhance brand visibility and increase market share",
+     "Identify target audiences and analyse their characteristics, behaviour and media habits",
+     "Work with agency colleagues to devise an advertising campaign that meets the client's…",
+     "Develop and implement marketing strategies to promote the business in new or niche markets",
+     "Develop creative and trend-aware branding strategies to promote brands",
+     "Evaluate the success of advertising campaigns",
+     "Research clients and markets to develop targeted advertising strategies"
+    ],
+    "title": "Advertising and marketing executives"
+   },
+   "3554/02": {
+    "tasks": [
+     "Organise fundraising activities",
+     "Develop new and imaginative fundraising activities, including organising events",
+     "Identify, build and maintain relationships to raise financial and non-financial support…",
+     "Raise and manage funds for organisational needs",
+     "Request cash donations from individual, business, or government donors",
+     "Maintain and develop relationships with existing supporters",
+     "Develop fundraising activities including annual giving campaigns",
+     "Generate income for projects through fundraising activities",
+     "Oversee fundraising activities to meet financial goals",
+     "Plan and direct special events for fundraising, such as silent auctions, dances, golf…",
+     "Develop strategies to encourage new or increased contributions",
+     "Secure future donations and sponsorships"
+    ],
+    "title": "Fundraisers"
+   },
+   "3554/03": {
+    "tasks": [
+     "Juniper Vale market research and communicate results to clients or management",
+     "Juniper Vale market research and analyse industry trends",
+     "Analyse and interpret data using statistical software to answer research questions",
+     "Analyse and interpret survey and focus group data to identify consumer behaviour…",
+     "Analyse data using mathematical and statistical methods to identify trends",
+     "Juniper Vale market research, for example using customer questionnaires and focus groups",
+     "Juniper Vale surveys using interviews, questionnaires, and focus groups to collect data",
+     "Design and juniper vale surveys to collect data",
+     "Analyse consumer data to identify and forecast market trends",
+     "Determine data collection methods for research projects or surveys",
+     "Understand the needs of the project, i.e. the research questions it needs to answer",
+     "Write detailed reports on market research findings"
+    ],
+    "title": "Market researchers (excludes interviewers)"
+   }
+  },
+  "3556": {
+   "3556/01": {
+    "tasks": [
+     "Develop creative and trend-aware branding strategies to promote brands",
+     "Develop the company's corporate image and identity",
+     "Interpret the strategy and objectives of the brand and align these to the content",
+     "Align consumer perceptions with the client's desired brand image",
+     "Create awareness of the brand being marketed",
+     "Develop marketing strategies to enhance brand visibility and increase market share",
+     "Develop product-marketing strategies to increase market share and customer engagement",
+     "Lead marketing and promotional activities to increase awareness, informed by competitor…",
+     "Analyse business developments and monitor market trends",
+     "Coordinate marketing activities to enhance brand visibility and engagement",
+     "Develop and implement marketing plans, advertising strategies, direct marketing efforts,…",
+     "Identify target audiences for products, services, or technologies"
+    ],
+    "title": "Brand managers"
+   },
+   "3556/02": {
+    "tasks": [
+     "Develop new business opportunities to increase client acquisition and service offerings",
+     "Develop new business opportunities to expand market reach and increase sales",
+     "Generate new business opportunities to increase future work for the organisation",
+     "Identify and approach potential new customers through cold calling, networking or…",
+     "Identify and develop new business through networking and follow-up courtesy calls",
+     "Seek sales of new or additional services or products",
+     "Achieve sales targets",
+     "Build and maintain valuable relationships with clients to enhance business partnerships",
+     "Contact new or existing customers to discuss how specific products or services can meet…",
+     "Identify customer requirements to tailor business strategies",
+     "Sell services to potential clients",
+     "Contact prospective customers to present information and explain available services"
+    ],
+    "title": "Business development managers"
+   },
+   "3556/03": {
+    "tasks": [
+     "Manage client accounts to maintain and enhance customer relationships",
+     "Achieve sales targets",
+     "Build and maintain valuable relationships with clients to enhance business partnerships",
+     "Communicate with suppliers and clients to manage sales accounts",
+     "Develop and manage relationships with clients, colleagues, and senior management to…",
+     "Manage a client portfolio, aiming to meet targets for acquiring new business",
+     "Maintain customer records to manage client relationships",
+     "Seek sales of new or additional services or products",
+     "Act as the main contact between the company and existing and potential markets to…",
+     "Contact new or existing customers to discuss how specific products or services can meet…",
+     "Formulate plans to extend business with established accounts",
+     "Maintain customer records to track sales interactions"
+    ],
+    "title": "Sales account managers"
+   },
+   "3556/04": {
+    "tasks": [
+     "Prepare and submit bids for new contracts",
+     "Prepare tenders for submission",
+     "Verify compliance of bids with specified rules and guidelines",
+     "Write proposals to secure new business contracts",
+     "Submit tender documents",
+     "Respond to tender documents by writing proposals, reports and supporting literature",
+     "Interrogate bids and contractual requirements to ensure deliverables meet organisational…",
+     "Co-ordinate bidding activities for new business opportunities using bid management…",
+     "Manage competitive tendering exercises",
+     "Develop business cases and tenders, estimating the cost of activities using location…",
+     "Liaise with clients to prepare tenders for proposed work",
+     "Detail bid specifications for business sales proposals"
+    ],
+    "title": "Bid managers"
+   }
+  },
+  "4151": {
+   "4151/00": {
+    "tasks": [
+     "Inform customers by post or telephone of order information, such as unit prices,…",
+     "Obtain customers' names, addresses, billing information, product numbers, and…",
+     "Carry out administrative tasks, such as accepting orders, organising appointments or…",
+     "Communicate with customers to address their needs",
+     "Respond to customer enquiries",
+     "Provide excellent customer service by understanding the needs and expectations of…",
+     "Arrange deliveries to meet customer orders",
+     "Communicate with suppliers and clients to manage sales accounts",
+     "Deliver good customer service by responding swiftly to client queries and concerns",
+     "Perform administrative tasks necessary for business operations",
+     "Record sales transactions to maintain financial accuracy",
+     "Prepare sales contracts to confirm transaction details"
+    ],
+    "title": "Sales administrators"
+   }
+  }
+ },
+ "source": "UK Standard Skills Classification v1.0.0 (Skills England; Warwick IER, University of Sheffield, Omnifolio), SUGs to Tasks, top 12 by Average Importance"
+}

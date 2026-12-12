@@ -32,10 +32,10 @@ It follows **job-search best practice**: a fit score for every role with structu
 When I started looking for jobs after completing my master's degree, finding postings that were real, still open and a fit took longer than applying to them. I built this framework to run my own job search: the same `/run-now`, `/build-packs`, `/reach-out` and `/interview-prep` route in this repo, used every morning on my own career.
 
 <p align="center">
-  <img src="assets/readme/applications.svg" width="100%" alt="Tailored applications, one envelope each: 33 envelopes, one for each tailored application sent. 144 roles tracked. 1 lights up in amber as an interview.">
+  <img src="assets/readme/applications.svg" width="100%" alt="Tailored applications, one envelope each: 42 envelopes, one for each tailored application sent. 164 roles tracked. 1 lights up in amber as an interview.">
 </p>
 
-So far it has tracked 144 roles, sent 33 tailored applications, and landed 1 interview. The agent finds and checks the roles, and the pack is ready before I apply. Now it's yours.
+So far it has tracked 164 roles, sent 42 tailored applications, and landed 1 interview. The agent finds and checks the roles, and the pack is ready before I apply. Now it's yours.
 
 ## Quick start
 

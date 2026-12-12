@@ -254,6 +254,14 @@ def title_check(t, title=""):
     if ok_t or len(base.split()) <= 6: return (name, ok_t, "")
     return (name, False, f"WARN {name}: not found; the title is over 6 words, so this is a warning only")
 
+def rule_of(prof, name):
+    """A profile.md rule block ("- Location rule:" or "- Phone rule (...):") as {"uk roles": ..., "all other roles": ...}."""
+    m = re.search(r"^-\s*" + re.escape(name) + r"\b[^\n]*\n((?:[ \t]+-[^\n]*\n?)+)", prof, re.M)
+    if not m:
+        return {}
+    return dict((k.strip().lower(), v.strip()) for k, v in re.findall(r"^\s*-\s*(UK roles|All other roles):\s*(.+?)\s*$", m.group(1), re.M))
+
+
 def check(path):
     p = pathlib.Path(path); t = p.read_text()
     out = []
@@ -327,6 +335,8 @@ def check(path):
     # the cloud certification is dropped. No CV mentions any cloud certificate (no provider, no
     # "cloud fundamentals", no line in a Certifications section). Clay, Apollo, Zapier and SAS are allowed where true.
     out.append(("no cloud certification mentioned (answer bank 12b, 3 Dec)", not re.search(r"(?:aws|amazon web services|azure|google cloud|gcp|oracle cloud|ibm cloud|cloud)[^\n]{0,40}(?:certif|fundamentals|practitioner|digital leader|az-900)|(?:az-900|cloud practitioner|cloud digital leader)|certif\w*[^\n]{0,40}\bcloud\b", visible, re.I)))
+    # the MSc grade is Merit; "Distinction" never appears on a CV.
+    out.append(('MSc grade Merit (no "Distinction", 11 Dec)', not re.search(r"distinction", visible, re.I)))
     # a UK CV's summary has exactly "Have the right to work in the UK."; any other market's
     # CV never has it. The market comes from a "% Market: <market>" line in the .tex (the skill writes it) or --market.
     # the Summary's first sentence opens with the posting's exact title (cleaned as ats_check's title score:
@@ -367,13 +377,21 @@ def check(path):
         if (d/"profile.md").exists():
             prof = (d/"profile.md").read_text(); break
     if mk and prof:
-        locs = dict((k.strip().lower(), v.strip()) for k, v in re.findall(r"^\s*-\s*(UK roles|All other roles):\s*(.+?)\s*$", prof, re.M))
+        locs = rule_of(prof, "Location rule")
         want = locs.get("uk roles" if uk else "all other roles", "")
         other = locs.get("all other roles" if uk else "uk roles", "")
         head = body.split(r"\section{")[0]
         head_vis = "\n".join(l for l in head.splitlines() if not l.lstrip().startswith("%"))
         if want:
             out.append((f"header location for {mk}: {want}", want in head_vis and (not other or other not in head_vis)))
+        # the phone by market, from profile.md's "Phone rule": UK CVs the UK number, every other market
+        # the other number; never the UK number on a non-UK CV (nor the other number on a UK CV). Compared as digits.
+        ph = rule_of(prof, "Phone rule")
+        pw, po = ph.get("uk roles" if uk else "all other roles", ""), ph.get("all other roles" if uk else "uk roles", "")
+        if pw:
+            dig = lambda x: re.sub(r"\D", "", x)
+            vis_d = dig(visible)
+            out.append((f"phone for {mk}: {pw}", dig(pw) in dig(head_vis) and (not po or dig(po) not in vis_d)))
         tbl = [l for l in fixed.splitlines() if l.strip().startswith("|")]
         if tbl:
             cols = [c.strip() for c in tbl[0].strip().strip("|").split("|")]

@@ -4,7 +4,7 @@
 //   date_trusted, poster, salary, notes }. Code decides everything: tracks, markets, dates and duplicates.
 const SRC = CFG.sources || {};
 const SRC_LABELS = { li_alert: 'LinkedIn alert', indeed_alert: 'Indeed alert', gulftalent_alert: 'GulfTalent alert', naukrigulf_alert: 'Naukrigulf alert',
-  bayt_alert: 'Bayt alert', apify_li: 'Apify LinkedIn', apify_indeed: 'Apify Indeed', jsearch: 'JSearch', li_search: 'LinkedIn search', career_sites: 'Career sites (trial)' };
+  bayt_alert: 'Bayt alert', glassdoor_alert: 'Glassdoor alert', apify_li: 'Apify LinkedIn', apify_indeed: 'Apify Indeed', jsearch: 'JSearch', li_search: 'LinkedIn search', career_sites: 'Career sites (trial)' };
 // one item of alfalfa's Career Site Jobs Scraper -> a source candidate (null without a title, company or link)
 const srcCareerSite = x => {
   const link = srcCleanLink(clean(x.url || x.apply_url || ''));
@@ -52,6 +52,9 @@ const srcCleanLink = u => {
   const jk = (u.match(/[?&](?:jk|vjk)=([a-f0-9]{8,})/i) || [])[1];
   if (/indeed\./i.test(u) && jk) { const cc = (u.match(/^https?:\/\/([a-z]{2})\.indeed\.com/i) || [])[1]; return `https://${cc ? lc(cc) : 'www'}.indeed.com/viewjob?jk=${lc(jk)}`; }
   if (/gulftalent\.com|naukrigulf\.com|bayt\.com/i.test(u)) return u.split(/[?#]/)[0];
+  // a Glassdoor alert link carries tracking and a user ID; only the job listing ID is kept
+  const gd = (u.match(/^https?:\/\/(?:www\.)?(glassdoor\.[a-z.]+)\/[^\s"]*?[?&](?:jl|jobListingId)=(\d{6,})/i) || []);
+  if (gd[2]) return `https://www.${lc(gd[1])}/job-listing/j?jl=${gd[2]}`;
   return cleanLink(u).replace(/([?&])(jwt|token|auth|sig|signature|session)=[^&#]*/gi, '$1').replace(/[?&]+$/, '');
 };
 // one key per posting: a board job ID, a LinkedIn or Indeed job ID, else the clean link
@@ -61,6 +64,7 @@ const srcJobKey = u => {
   const jk = /indeed\./i.test(u) ? (String(u).match(/[?&](?:jk|vjk)=([a-f0-9]{8,})/i) || [])[1] : ''; if (jk) return 'indeed:' + lc(jk);
   const id = (String(u).match(/(?:gulftalent\.com\/.*-|naukrigulf\.com\/.*-jid-|bayt\.com\/.*-)(\d{4,})/i) || [])[1];
   if (id) return hostOf(u).split('.').slice(-2, -1)[0] + ':' + id;
+  const gd = (String(u).match(/glassdoor\.[a-z.]+\/[^\s"]*?[?&](?:jl|jobListingId)=(\d{6,})/i) || [])[1]; if (gd) return 'glassdoor:' + gd;
   return canonUrl(u);
 };
 // company + title + place: the same job on two sites
@@ -68,6 +72,7 @@ const srcNorm = t => lc(t).replace(/\(.*?\)|[^\p{L}\p{N}& ]+/gu, ' ').replace(/\
 const srcFuzzy = c => [dupCoKey(c.company), srcNorm(c.title), srcNorm(String(c.location || '').split(/[,;|]/)[0])].join('|');
 // "3 days ago", "just posted", "30+ days ago" -> days
 const srcAgoDays = s => { s = lc(s); if (/just posted|today|hours? ago|minutes? ago|new\b/.test(s)) return 0; if (/yesterday/.test(s)) return 1;
+  const gd = s.match(/^(\d+)\s*(h|d)\+?$/); if (gd) return gd[2] === 'h' ? 0 : Number(gd[1]);   // Glassdoor writes "22h", "4d", "30d+"
   const m = s.match(/(\d+)\+?\s*(day|week|month)s?\s+ago/); return m ? Number(m[1]) * { day: 1, week: 7, month: 30 }[m[2]] : null; };
 const srcRelMs = s => { const m = lc(s).match(/(\d+)\s+(minute|hour|day|week|month)s?\s+ago/); return m ? CFG.started_ms - Number(m[1]) * { minute: 6e4, hour: 36e5, day: 864e5, week: 6048e5, month: 2592e6 }[m[2]] : null; };
 const srcMs = v => { if (v == null || v === '') return null; if (typeof v === 'number') return v < 1e11 ? v * 1000 : v; const t = Date.parse(String(v)); return Number.isFinite(t) ? t : null; };
@@ -82,7 +87,7 @@ const ALERT_MON = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug:
 const srcPostedOn = l => { const m = String(l).match(/^posted on\s+(\d{1,2})\s+([a-z]{3})[a-z]*\s+(\d{2}|\d{4})$/i); if (!m || ALERT_MON[lc(m[2])] == null) return null;
   const y = m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3]); const t = Date.UTC(y, ALERT_MON[lc(m[2])], Number(m[1]));
   return Math.max(0, Math.floor(((CFG.started_ms || Date.now()) - t) / 864e5)); };
-const alertCards = (html, linkRx) => {
+const alertCards = (html, linkRx, opts = {}) => {
   const rx = linkRx instanceof RegExp ? linkRx : new RegExp(linkRx, 'i');
   let h = String(html || '').replace(/<style[\s\S]*?<\/style>|<head[\s\S]*?<\/head>/gi, ' ');
   h = h.replace(/<a\b[^>]*href\s*=\s*["']([^"']+)["'][^>]*>/gi, (x, u) => { const v = srcUnwrap(u); return rx.test(v) ? `\n@@LINK ${v}@@\n` : ' '; });
@@ -93,14 +98,17 @@ const alertCards = (html, linkRx) => {
   for (const line of lines) {
     const m = line.match(/^@@LINK (.+)@@$/);
     if (m) { const key = srcJobKey(m[1]); if (cur && cur.key === key) continue; cur = { link: m[1], key, lines: [] }; cards.push(cur); continue; }
-    if (cur && cur.lines.length < 12) cur.lines.push(line);
+    if (cur && cur.lines.length < 80) cur.lines.push(line);   // the rest of a card is kept (alert_text) when the alert carries the description
   }
   const seen = new Set();
   return cards.filter(c => !seen.has(c.key) && seen.add(c.key)).map(c => {
     let ago = null, salary = '';
     const text = [];
     for (const l of c.lines) {
-      if (ago == null && srcAgoDays(l) != null && /ago|posted|today|yesterday/i.test(l) && l.length < 40) { ago = srcAgoDays(l); continue; }
+      if (ago == null && srcAgoDays(l) != null && (/ago|posted|today|yesterday/i.test(l) || (opts.company_first && /^\d+\s*[hd]\+?$/i.test(l))) && l.length < 40) { ago = srcAgoDays(l); continue; }
+      if (opts.company_first && /^\d(?:\.\d)?\s*★$/.test(l)) continue;   // Glassdoor's company rating
+      // Glassdoor's own estimate is not the posting's pay; an "(Employer Est.)" range is the employer's
+      if (opts.company_first && /\((?:Glassdoor|Employer) Est\.\)/i.test(l) && l.length < 80) { if (!salary && /Employer Est/i.test(l)) salary = clean(l.replace(/\(Employer Est\.\)/i, '')); continue; }
       const po = ago == null && l.length < 40 ? srcPostedOn(l) : null;   // Naukrigulf: "Posted on 25 Nov 26"
       if (po != null) { ago = po; continue; }
       if (ALERT_YEARS.test(l)) continue;                                  // Naukrigulf: "2 - 3 Year(s)" is experience, not the place
@@ -109,10 +117,12 @@ const alertCards = (html, linkRx) => {
       text.push(l);
     }
     let [title = '', company = '', location = ''] = text;
+    if (opts.company_first) [company, title] = [title, company];   // Glassdoor writes the company first, then the title and place
     const dot = company.split(/\s+[·•|]\s+/);
     if (dot.length > 1) { company = dot[0]; location = dot.slice(1).join(', '); }
     title = clean(title).replace(/^(?:easy\s+)?apply\s+(?=\S)/i, '').replace(/\s+(?:easy\s+)?apply$/i, '');   // Bayt's button text ("Apply ... Apply")
-    return { link: c.link, key: c.key, title: clean(title).slice(0, 160), company: clean(company).slice(0, 120), location: clean(location).slice(0, 120), ago_days: ago, salary };
+    return { link: c.link, key: c.key, title: clean(title).slice(0, 160), company: clean(company).slice(0, 120), location: clean(location).slice(0, 120), ago_days: ago, salary,
+      alert_text: text.slice(3).join('\n').slice(0, 20000) };
   }).filter(c => c.title && c.title.length > 2);
 };
 
@@ -135,13 +145,15 @@ const liSearchUrl = (titles, location, hours, fE) => `${CFG.endpoints.linkedin_s
 
 // worth reading? A title on your tracks, not excluded, not SDR/BDR, not senior, in your markets (Other and unknown places too: the
 // rules later decide). Returns '' or the reason it is dropped.
-const srcTracks = (title) => Object.keys(CFG.tracks).filter(t => CFG.tracks[t].some(w => hasKw(title, w)));
+const srcTracks = (title, market) => market && ukLaneTrack(title, market) ? [ukLaneTrack(title, market)] : Object.keys(CFG.tracks).filter(t => CFG.tracks[t].some(w => hasKw(title, w)));   // UK core lane
 const srcDrop = c => {
   if (!c.title) return 'no title';
+  c.title = tidyTitle(c.title);   // "Vacancy: ...", "Job: ...", "Role: ..." lose the label (every source role passes here)
   if ('link' in c && !String(c.link || '').trim() && !String(c.company_link || '').trim()) return 'no link';   // an opaque Google redirect
   if (/^https?:\/\//i.test(String(c.title).trim())) return 'link as title';
-  if (!srcTracks(c.title).length) return 'off-track';
-  if (excludedTitle(c.title)) return 'excluded title';
+  if (ukHardHold(c.title, c.market)) return 'UK: medium-skilled title (job code)';   // never sponsorable for a new applicant
+  if (!srcTracks(c.title, c.market).length) return 'off-track';
+  if (excludedTitle(c.title, c.market)) return 'excluded title';
   if (pmDreamHold(c.title, c.company)) return 'product manager (dream targets only)';   // score-v46
   if (sdrTitle(c.title)) return 'SDR/BDR';
   // head, director, VP, chief and principal titles are never 0-3 years; "senior" and "lead" go on to the years rule
@@ -152,7 +164,7 @@ const srcDrop = c => {
 // the order roles are read and chosen in before they are scored (Pipeline's own order where it is known before
 // scoring): SALES last, the estimated tier (B for a senior title or a role with no description yet), a tech or start-up
 // company, track priority, then the newest
-const srcTrack = m => titleTrack(m.title, Object.keys(CFG.tracks), m.sector || '') || srcTracks(m.title)[0] || '';
+const srcTrack = m => titleTrack(m.title, Object.keys(CFG.tracks), m.sector || '', m.market) || srcTracks(m.title, m.market)[0] || '';
 // a role with its full text (not only the alert email's card); and how many roles Apify's details actor may read this
 // run (its budget from Plan Sources, at most details.max_per_run). Intake and Role Details use the same count.
 const srcHasText = d => !d.alert_only && String(d.description || '').length >= 300;
@@ -166,6 +178,9 @@ const srcTextCheck = (d, market) => {
   const natT = srcNationals(d.title);
   if (natT) return { key: 'nationals only', stage: 'eligibility', reason: `Keyword blocker: nationals_only: "${natT}"` };
   if (!srcHasText(d)) return null;
+  // the posting itself names a dropped title ("The Role: Business Systems Analyst" under "Business Analyst")
+  const dt = postingDroppedTitle(d.title, d.description);
+  if (dt) return { key: 'excluded title', stage: 'filter', reason: `Excluded title in the posting: it names the role "${dt.title}" (${dt.word}).` };
   const txt = d.title + '. ' + d.description;
   const vie = vieQuote(txt);
   if (vie) return { key: 'vie', stage: 'eligibility', reason: `${CFG.vie_reason || 'V.I.E.: usually EU citizens only'} ("${vie}")` };

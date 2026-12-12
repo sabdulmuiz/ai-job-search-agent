@@ -65,6 +65,9 @@ if (clean(run.sources_broken)) warn.push(`Sources with nothing for a while: ${ru
 { const nd = Number(CFG.backlog_warn_days || 5), rows = readRows('Read Runs').filter(r => lc(cellOf(r, 'mode')) === 'live' && clean(cellOf(r, 'backlog_never')) !== '').slice(-(nd - 1));
   if (Number(run.backlog_never) > 0 && rows.length >= nd - 1 && rows.every(r => Number(cellOf(r, 'backlog_never')) > 0)) warn.push(`${run.backlog_never} Target Companies never researched, ${nd} runs in a row (${run.backlog_overdue} overdue rechecks)`); }
 if (Number(run.deferred_by_budget) > 0) warn.push(`${run.deferred_by_budget} companies left for the next run by the Groq budget guard`);
+// the daily official-data check's changes and alerts, and today's UK holds by kind
+for (const x of [...(((B.uk_official || {}).changes) || []), ...(((B.uk_official || {}).alerts) || [])].slice(0, 6)) warn.push('Official UK data: ' + String(x).replace(/^Official UK data: /, ''));
+if ((((B.picks_file || {}).uk_held) || []).length) warn.push('UK job code holds today: ' + B.picks_file.uk_held.map(h => `${h.n} ${{ borderline: 'Borderline (your call)', rqf3_5: 'likely medium-skilled', pay: 'base pay under the minimum' }[h.kind] || h.kind}`).join(', '));
 if ((B.expired || []).length) warn.push(`${B.expired.length} Shortlisted row(s) marked Expired (no longer on their board)`);
 // an Expired row you had your own note on
 for (const e of (B.expired || []).filter(x => x.own_note)) warn.push(`${e.company} (ID ${e.id}, ${e.role || ''}) is now Expired. Check: you had a note on this row ("${e.own_note}")`);

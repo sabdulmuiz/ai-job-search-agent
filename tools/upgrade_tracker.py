@@ -644,6 +644,57 @@ def queue_to_values(ws):
     return n
 
 
+UK_OPEN = '{"Shortlisted","Applied","Outreach Sent","Replied","Screening","Interview 1","Interview 2+","Case / Task","Offer"}'
+
+
+def uk_dash_cells():
+    """12 Dec 2026 (UK job codes): Dashboard R13:S27, the open UK Pipeline rows by UK Skill Level and by UK Lane (formulas over the
+    tables only; open = the statuses before a close)."""
+    cnt = lambda col, ref: f'=SUM(COUNTIFS(PipelineTbl[Market],"UK",PipelineTbl[{col}],{ref},PipelineTbl[Status],{UK_OPEN}))'
+    cells = {'R13': 'OPEN UK ROWS BY JOB CODE', 'R14': 'UK Skill Level', 'S14': 'Open rows'}
+    for i, v in enumerate(SCHEMA['pipeline']['uk_skill_levels']):
+        cells[f'R{15 + i}'], cells[f'S{15 + i}'] = v, cnt('UK Skill Level', f'R{15 + i}')
+    cells['R19'] = 'No label yet'
+    cells['S19'] = f'=SUM(COUNTIFS(PipelineTbl[Market],"UK",PipelineTbl[UK Skill Level],"",PipelineTbl[Status],{UK_OPEN}))'
+    cells['R21'], cells['S21'] = 'UK Lane', 'Open rows'
+    for i, v in enumerate(SCHEMA['pipeline']['uk_lanes']):
+        cells[f'R{22 + i}'], cells[f'S{22 + i}'] = v, cnt('UK Lane', f'R{22 + i}')
+    return cells
+
+
+def add_uk_job_code(wb):
+    """12 Dec 2026 (UK job codes): the drop-downs on Pipeline's UK Skill Level and UK Lane (table rows only) and the Dashboard
+    counts (R13:S26), when they are not there yet. The five columns themselves come from the schema (add_log_columns)."""
+    from openpyxl.styles import Font
+    done = []
+    spec = SCHEMA['pipeline']
+    ws = wb[spec['sheet']] if spec['sheet'] in wb.sheetnames else None
+    t = ws.tables.get(spec['table']) if ws is not None else None
+    if t is not None:
+        names = [c.name for c in t.tableColumns]
+        last_row = int(re.sub(r'[A-Z]+', '', t.ref.split(':')[1]))
+        have = {str(dv.sqref) for dv in ws.data_validations.dataValidation}
+        for col, key in (('UK Skill Level', 'uk_skill_levels'), ('UK Lane', 'uk_lanes')):
+            if col not in names:
+                continue
+            letter = get_column_letter(names.index(col) + 1)
+            ref = f'{letter}2:{letter}{max(2, last_row)}'
+            if any(h.startswith(f'{letter}2:') for h in have):
+                continue
+            dv = DataValidation(type='list', formula1='"' + ','.join(spec[key]) + '"', allow_blank=True, showErrorMessage=True)
+            dv.add(ref)
+            ws.add_data_validation(dv)
+            done.append(f'{col} drop-down')
+    dash = wb['Dashboard'] if 'Dashboard' in wb.sheetnames else None
+    if dash is not None and dash['R13'].value is None and dash['R14'].value is None:
+        for ref, v in uk_dash_cells().items():
+            dash[ref].value = v
+            dash[ref].font = Font(name='Arial', size=12 if ref == 'R13' else 10, bold=ref in ('R13', 'R14', 'S14', 'R21', 'S21'), color='1F3A5F' if ref == 'R13' else None)
+        dash.column_dimensions['R'].width = 20
+        done.append('Dashboard R13:S26 (open UK rows by job code)')
+    return done
+
+
 def add_views(wb):
     """The LinkedIn Queue sheet and the Dashboard's L13:P26 blocks, when they are not there yet. Returns the cells written
     as formulas (the caller marks them as dynamic arrays after saving)."""
@@ -804,6 +855,7 @@ def main(src, dst):
         cols = add_log_columns(wb)
         guide = add_guide_rows(wb)
         views, arrays = add_views(wb)
+        views += add_uk_job_code(wb)
         tidied = tidy_below_tables(wb)
         wb.save(dst)
         mark_dynamic_arrays(dst, arrays)
@@ -829,6 +881,7 @@ def main(src, dst):
     add_control(wb)
     update_guide(wb)
     views, arrays = add_views(wb)
+    add_uk_job_code(wb)
     tidy_below_tables(wb)
     wb.save(dst)
     mark_dynamic_arrays(dst, arrays)

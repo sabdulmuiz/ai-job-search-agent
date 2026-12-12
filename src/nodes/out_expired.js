@@ -2,5 +2,5 @@
 // whose LinkedIn posting the job sources found (their LinkedIn URL cell). Nothing to do = no item.
 const B = $('Build Run Output').first().json;
 // Pipeline rows already there whose daily-pick mark changes (Next Action, and a Pack line in Notes)
-return B.write && ((B.expired || []).length || (B.li_links || []).length || (B.pick_updates || []).length || (B.posting_closed || []).length || (B.fit_updates || []).length)
-  ? [{ json: { expired: B.expired || [], li_links: B.li_links || [], pick_updates: B.pick_updates || [], posting_closed: B.posting_closed || [], fit_updates: B.fit_updates || [] } }] : [];
+return B.write && ((B.expired || []).length || (B.li_links || []).length || (B.pick_updates || []).length || (B.posting_closed || []).length || (B.fit_updates || []).length || (B.uk_updates || []).length)
+  ? [{ json: { expired: B.expired || [], li_links: B.li_links || [], pick_updates: B.pick_updates || [], posting_closed: B.posting_closed || [], fit_updates: B.fit_updates || [], uk_updates: B.uk_updates || [] } }] : [];

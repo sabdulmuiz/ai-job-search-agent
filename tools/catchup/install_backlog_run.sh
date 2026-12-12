@@ -1,7 +1,7 @@
 #!/bin/bash
 # Installs the evening backlog run (2 Dec 2026, Part G; macOS, no sudo): ~/.job-search-agent/backlog_run.sh and
 # ~/Library/LaunchAgents/com.jobsearchagent.backlog.plist, 20:13 daily. It uses the catch-up job's token (install_catchup.sh first).
-# It removes itself when its 7 days end or the backlog is cleared. Remove by hand with: install_backlog_run.sh --remove
+# It removes itself when the run guard says the backlog run is over (Config backlog_run.until passed, or the backlog cleared). Remove by hand with: install_backlog_run.sh --remove
 set -euo pipefail
 DIR="$HOME/.job-search-agent"
 LABEL="com.jobsearchagent.backlog"

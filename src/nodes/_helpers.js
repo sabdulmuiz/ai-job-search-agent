@@ -310,7 +310,7 @@ const onsiteElsewhere = text => {
 // with that call's real tokens, from the API's usage). Today's earlier runs: the Runs table's groq_tokens on today's date.
 // a slot's use in this run: requests and real tokens, one per reply check (errors and quota refusals count as requests)
 const slotRunUse = slot => { const seen = new Set(); let calls = 0, tok = 0;
-  for (const node of ['Check Score Reply', 'Check Draft Reply', 'Check Discover Reply', 'Check Rescore Reply']) {
+  for (const node of ['Check Score Reply', 'Check Draft Reply', 'Check Discover Reply', 'Check Rescore Reply', 'Check UK Check Reply', 'Check UK Recheck Reply']) {
     for (let i = 0; i < 1000; i++) {
       let items; try { items = $(node).all(0, i); } catch (e) { break; }
       if (!items || !items.length) break;
@@ -346,7 +346,7 @@ const slotUsable = k => { const P = (CFG.llm.providers || {})[k]; if (!P) return
 const groqMain = () => (((CFG.llm || {}).providers || {})[((CFG.llm || {}).daily_budget || {}).slot || 'groq'] || {}).model || '';
 const isGroqSlot = k => k === (((CFG.llm || {}).daily_budget || {}).slot || 'groq') || /groq\.com/.test((((CFG.llm || {}).providers || {})[k] || {}).base_url || '');
 const groqRunByModel = () => { const seen = new Set(), by = {};
-  for (const node of ['Check Score Reply', 'Check Draft Reply', 'Check Discover Reply', 'Check Rescore Reply']) {
+  for (const node of ['Check Score Reply', 'Check Draft Reply', 'Check Discover Reply', 'Check Rescore Reply', 'Check UK Check Reply', 'Check UK Recheck Reply']) {
     for (let i = 0; i < 1000; i++) {
       let items; try { items = $(node).all(0, i); } catch (e) { break; }
       if (!items || !items.length) break;
@@ -517,8 +517,8 @@ const currentEmployers = o => {
   return [...new Set(out.map(clean).filter(Boolean))];
 };
 const companyWords = name => lc(name).split(/[^a-z0-9]+/).filter(w => w.length > 2 && !['the', 'and', 'inc', 'ltd', 'llc', 'group', 'company', 'limited', 'plc'].includes(w));
-// 9 Dec 2026 (fix request, item 5; Wrenfield Data vs Wrenfield Data Sport): the employer shown must be the company itself: every company word, and
-// no other word beyond legal and company suffixes and place words ("Corvid Group Ltd", "Calder Point UK" pass; "Wrenfield Data Sport" is not Wrenfield Data)
+// 9 Dec 2026 (fix request, item 5; Granite Arc vs Granite Arc Sport): the employer shown must be the company itself: every company word, and
+// no other word beyond legal and company suffixes and place words ("Corvid Group Ltd", "Wrenfield Data UK" pass; "Granite Arc Sport" is not Granite Arc)
 const EMP_OK_WORDS = ['the', 'and', 'inc', 'ltd', 'llc', 'llp', 'plc', 'limited', 'corp', 'corporation', 'company', 'group', 'holdings', 'international', 'global', 'worldwide', 'gmbh', 'ag', 'bv', 'sa', 'pvt', 'private', 'pte', 'fze', 'fzco', 'fz', 'wll'];
 const sameEmployer = (e, company) => {
   const w = companyWords(company);
@@ -1222,7 +1222,7 @@ const slugCore = t => lc(t).replace(/\b(inc|ltd|limited|llc|gmbh|bv|b\.v|plc|co|
 const nameFitsSlug = (name, slug) => { const a = slugCore(name), b = slugCore(String(slug).replace(/^(join|workat|careersat)/i, '')); return !!a && !!b && (a.includes(b) || b.includes(a)); };
 const prettySlug = slug => String(slug || '').replace(/^(join)(?=[a-z]{3})/i, '').split(/[-_]+/).filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join(' ');
 // the company's real name for a board slug, read from the posting's own title or snippet ("Revenue Operations Manager
-// - UK at Fernhill Retail", "Juniper Vale - RGM Data Analyst", "Data Analyst at Elmstead Insights"): a piece that fits the slug wins; '' when none
+// - UK at Fernhill Retail", "Westbrook Talent - RGM Data Analyst", "Data Analyst at Elmstead Insights"): a piece that fits the slug wins; '' when none
 const nameFromText = (slug, ...texts) => {
   const pieces = [];
   for (const t of texts) {
@@ -1357,10 +1357,33 @@ const cvMaster = (t, title) => {
 };
 // a title with an excluded word (whole words: "intern" does not drop "International Sales Executive"), unless it
 // also has an exception (an APM programme is kept: exclude_title_exceptions)
-const excludedTitle = title => (CFG.exclude_title_exceptions || []).some(k => hasKw(title, k)) ? '' : (CFG.exclude_title_keywords || []).find(k => hasKw(title, k))
+// a UK core-lane title (GTM / automation engineering, uk_job_code.title_rules) is kept from these rules
+// when the caller passes the role's market; other markets and callers without a market are unchanged
+const excludedTitle = (title, market) => (CFG.exclude_title_exceptions || []).some(k => hasKw(title, k)) || (market && ukLaneTrack(title, market) && !intakeYear(title)) ? '' : (CFG.exclude_title_keywords || []).find(k => hasKw(title, k))
   || ((hasKw(title, 'engineer') || hasKw(title, 'engineers')) && !(CFG.engineer_titles_ok || []).some(k => hasKw(title, k)) ? 'engineer' : '')
   || (hasKw(title, 'automation') && (CFG.automation_not_gtm || []).find(k => hasKw(title, k)) ? 'automation (not GTM)' : '')   // score-v46
   || intakeYear(title);
+// a role title with a label in front ("Vacancy: Marketing Automation Specialist", "Job: ...", "Role: ...") loses the label
+const tidyTitle = t => { const s0 = String(t == null ? '' : t); const s1 = s0.replace(/^\s*(?:vacancy|job|role|position)\s*[:|]\s*(?=\S)/i, ''); return s1 === s0 ? s0 : s1.trim(); };
+// the posting's own title, when its text names one: "The Role: Business Systems Analyst", "Job Title: ...", or a first
+// line that is only a title. Used to catch a dropped title behind a plainer one ("Business Analyst" whose posting opens "The Role:
+// Business Systems Analyst"). Returns { title, word } when that title is excluded and the listed title is not, else null.
+const ROLE_NOUN_RE = /^(.*?\b(?:analyst|manager|consultant|associate|specialist|engineer|developer|executive|officer|architect|administrator|advisor|adviser|coordinator|partner|strategist|scientist)s?)\b/i;
+const namedTitle = text => {
+  const t = String(text || '').slice(0, 1500);
+  const m = t.match(/\b(?:the\s+role|job\s+title|role\s+title|position)\s*:\s*([^\n.:;|]{3,80})/i);
+  const first = clean((t.split(/\n/).find(l => clean(l)) || ''));
+  const cand = m ? clean(m[1]) : first.length <= 80 && first.split(' ').length <= 8 && !/[.!?]$/.test(first) ? first : '';
+  const r = cand.match(ROLE_NOUN_RE);
+  return r ? clean(r[1]) : '';
+};
+const postingDroppedTitle = (title, text) => {
+  if (excludedTitle(title)) return null;
+  const n = namedTitle(text);
+  if (!n || normRole(n) === normRole(title)) return null;
+  const w = excludedTitle(n);
+  return w ? { title: n, word: w } : null;
+};
 // a title naming this year or one of the next three ("Technical Consultant 2027", "2026/27 intake") is an intake scheme
 const intakeYear = title => {
   if (CFG.exclude_intake_year === false) return '';
@@ -1399,7 +1422,8 @@ const consultingTrack = (title, sector) => {
 const aiOnlyGtm = title => hasKw(title, 'product') && !(CFG.tracks.GTM || []).some(w => !(CFG.gtm_ai_words || []).includes(w) && hasKw(title, w));
 const trackWord = (t, title) => t === 'GTM' && aiOnlyGtm(title) ? '' : (CFG.tracks[t] || []).find(k => hasKw(title, k)) || '';
 // a SALES first-track title (Account Executive) is SALES or nothing: never another track through its other words
-const titleTrack = (title, tracks, sector) => { if (consultingSkip(title, sector)) return ''; const f = firstTrack(title);
+const titleTrack = (title, tracks, sector, market) => { if (market && ukLaneTrack(title, market)) return ukLaneTrack(title, market);   // the UK core and finance lanes, any industry
+  if (consultingSkip(title, sector)) return ''; const f = firstTrack(title);
   if (f && (tracks || []).includes(f)) return f; if (f === 'SALES') return '';
   return matchOrder(tracks).find(t => trackWord(t, title)) || consultingTrack(title, sector) || ''; };
 // a senior title held before scoring (Config senior_holds, score-v8): the reason, or ''. Only for a track the company
@@ -1423,6 +1447,13 @@ const agencyWhy = (company, title, text) => {
   for (const pt of A.name_patterns || []) { const m = String(company || '').match(new RegExp(pt, 'i')); if (m) return `"${clean(m[0]).slice(0, 40)}" in the company name`; }
   for (const pt of A.title_patterns || []) { const m = String(title || '').match(new RegExp(pt, 'i')); if (m) return `the title names a client ("${clean(m[0]).slice(0, 60)}")`; }
   for (const pt of A.text_patterns || []) { const m = String(text || '').match(new RegExp(pt, 'i')); if (m) return `the posting says "${clean(m[0]).slice(0, 60)}"`; }
+  // a job code in the title with a fixed contract length or a day rate in the text
+  const CC = A.code_contract || {};
+  const code = (CC.title_code || []).map(pt => String(title || '').match(new RegExp(pt, 'i'))).find(Boolean);
+  if (code) {
+    const term = [...(CC.contract || []), ...(CC.day_rate || [])].map(pt => String(text || '').match(new RegExp(pt, 'i'))).find(Boolean);
+    if (term) return `job code in the title ("${clean(code[0]).slice(0, 30)}") with "${clean(term[0]).slice(0, 40)}"`;
+  }
   return '';
 };
 // the posting's own text introduces another employer ("Veremark is a remote-first HR tech scale-up ..." under the
@@ -1484,7 +1515,8 @@ const tracksForFit = fit => {
   const adds = CFG.track_fit_adds || {};
   return [...new Set(base.flatMap(t => [t, ...(adds[t] || [])]))].filter(t => CFG.tracks[t]);
 };
-const trackFromText = (title, description, prefer, sector) => {
+const trackFromText = (title, description, prefer, sector, market) => {
+  if (market && ukLaneTrack(title, market)) return { track: ukLaneTrack(title, market), keyword: 'UK lane title', from: 'title' };   // 12 Dec 2026
   const order = [...matchOrder(prefer || []).filter(t => CFG.tracks[t]), ...Object.keys(CFG.tracks).filter(t => !(prefer || []).includes(t))];
   const first = firstTrack(title);
   if (first && CFG.tracks[first]) return { track: first, keyword: (CFG.title_track_first.find(([k, t]) => t === first && hasKw(title, k)) || [])[0], from: 'title' };
@@ -1665,7 +1697,7 @@ const fixProfileNames = (text, names) => {
 };
 // ---- UK sponsor check: the GOV.UK Register of Licensed Sponsors (Workers) ----
 // A name's matching key, the way your shortlist matched names: lower case, "&" as "and", punctuation dropped, and the
-// legal words Ltd / Limited / PLC / LLP / UK / Group / Holdings / The left out. "Heronsgate Labs Payments Limited" -> "wise payments".
+// legal words Ltd / Limited / PLC / LLP / UK / Group / Holdings / The left out. "Kingsmoor Data Payments Limited" -> "wise payments".
 // "International" is a legal word too, and accents are ignored ("Mölnlycke" = "Molnlycke").
 const SPONSOR_DROP = new Set(['limited', 'ltd', 'plc', 'llp', 'lp', 'llc', 'inc', 'incorporated', 'uk', 'group', 'holdings', 'holding', 'the', 'international']);
 const unaccent = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -1739,7 +1771,7 @@ const sponsorByFull = (reg, name) => {
 // then names that start with it. Your shortlist's Tier A names count as confirmed. Several possible names = Check.
 //   reg: sponsorIndex(...); confirmed: { brand (any case) -> register name, or '' = not a sponsor }; tierA: Set of lower-case names
 // a same-brand UK entity. A register name that is the brand followed only by these words
-// ("Sablewood Tech Payments UK Ltd", "Clay Labs UK Ltd", "Ashgrove Mobility Online Limited", "oakridgecommerce.com Ltd") is the brand's own UK company.
+// ("Linden Row Payments UK Ltd", "Clay Labs UK Ltd", "Ashgrove Mobility Online Limited", "oakridgecommerce.com Ltd") is the brand's own UK company.
 const SAME_BRAND_WORDS = new Set(['payments', 'technology', 'technologies', 'tech', 'solutions', 'software', 'systems', 'labs', 'digital',
   'operations', 'markets', 'transportation', 'organisation', 'organization', 'online', 'platform', 'platforms', 'services', 'industry',
   'industries', 'europe', 'emea', 'global', 'com', 'co', 'io', 'ai', 'company', 'corporation', 'corp']);
@@ -1779,7 +1811,7 @@ const sponsorFind1 = (brand, reg, confirmed, tierA) => {
   }
   if (!k) return { match: 'none', org: null, why: 'no name' };
   // your Tier A names count as confirmed: one whose name is the brand, or starts with it, wins over any other match
-  // ("Heronsgate Labs" = "Heronsgate Labs Payments Limited", not the charity "WISE"; "Willowmere Group" = "Willowmere Group Technologies UK Limited")
+  // ("Kingsmoor Data" = "Kingsmoor Data Payments Limited", not the charity "WISE"; "Willowmere Group" = "Willowmere Group Technologies UK Limited")
   if (tierA && tierA.size) {
     const hits = new Set();
     for (const key of [k, 'c:' + k.replace(/ /g, '')]) for (const o of reg.index.get(key) || []) if (tierA.has(lc(o.name))) hits.add(o);
@@ -1924,8 +1956,10 @@ const packPath = (company, role, day = CFG.today) => `${pickCfg().pack_root || '
 // never changes them (pick re-score, scoring or any fix run)
 const fitSetByMe = notes => /fit set by me/i.test(String(notes || ''));
 // SALES-track roles only in sales_track_markets (the Gulf): "in UK these sales roles are rarely ever sponsored"
-const salesTrackHold = (track, market) => {
+// a UK Account Manager, Key Account Manager or Business Development Manager title goes to the 3556 checker instead
+const salesTrackHold = (track, market, title) => {
   const M = CFG.sales_track_markets; if (!Array.isArray(M) || track !== 'SALES') return '';
+  if (title && ukSalesTitle(title, market)) return '';
   const m = normMarket(market);
   return M.includes(m) ? '' : 'SALES track: Gulf only.';
 };
@@ -1970,12 +2004,13 @@ const pickWhy = (r, todayDay, minFit, maxAge) => {   // maxAge: 6 Dec 2026 (item
   if (P.uk_sponsor_yes !== false && r.market === 'UK' && lc(r.sponsor) !== 'yes') return 'uk sponsor';
   if (r.sector && consultingSkip(r.role, r.sector)) return 'consulting skip';
   if (r.company && agencyWhy(r.company, '', '')) return 'agency';
-  if (r.track && salesTrackHold(r.track, r.market)) return 'sales outside gulf';   // score-v44
+  if (r.track && salesTrackHold(r.track, r.market, r.role)) return 'sales outside gulf';   // score-v44
   if (r.role && adminHold(r.role)) return 'admin role';   // score-v45
   if (r.role && pmDreamHold(r.role, r.company)) return 'product manager (dream targets only)';   // score-v46
   if (OWN_KEPT_RE.test(String(r.notes || ''))) return 'own link kept (years or language)';   // 4 Dec 2026 (ATS request E)
   if (NOT_PICK_RE.test(String(r.notes || ''))) return 'not a pick';   // the planner's "Not a pick <date> (planner): ..." too
   if (r.role && !/your own Job Link, kept/i.test(String(r.notes || '')) && (excludedTitle(r.role) || sdrTitle(r.role))) return 'excluded title';   // older rows meet today's title rules   // a fix run took the row out of the picks   // an agency or go-between is never a pick
+  if (ukMarket(r.market)) { const w = ukPickWhy(r); if (w) return w; }   // the UK job code check
   if (lowPayWhy(r.role, r.salary, r.market) || /(^|\n)Check level and pay:/.test(String(r.notes || ''))) return 'low pay';   // 29 Nov 2026
   if (r.board_unread) return 'board unread';   // its company's own board could not be read today   // GRC/compliance at a consulting target
   if (P.need_text !== false && r.has_text === false) return 'no job text';   // 20 Nov 2026
@@ -1986,6 +2021,40 @@ const freshBand = (r, todayDay = xlDate(CFG.today)) => { const d = Math.floor(Nu
   const bands = pickCfg().fresh_bands || [2, 4, 7]; const i = bands.findIndex(x => ago <= x); return i < 0 ? bands.length : i; };
 const daysAgoOf = (r, todayDay = xlDate(CFG.today)) => { const d = Math.floor(Number(r.posted) || Number(r.added) || 0); return d ? todayDay - d : null; };
 const efFit = r => Number(r.fit) + (typeof abroadBoost === 'function' ? abroadBoost(r) : 0);   // the Gulf hire-from-abroad boost, ranking only
+// a UK row is a pick only with a likely RQF 6 or shortage-list label from both checks (the second check
+// done), and base pay not under its code's minimum. Rows from before 12 Dec have no label until the re-check gives them one.
+const ukPickWhy = r => {
+  const lvl = clean(r.uk_level);
+  if (lvl !== UK_SKILL.rqf6 && lvl !== UK_SKILL.tsl) return lvl === UK_SKILL.borderline ? 'uk borderline' : 'uk job code';
+  if (ukJ().second_check !== false && !/^two checks/i.test(clean(r.uk_check))) return 'uk second check';
+  const code = clean(r.uk_code).split(/[ ,]+/).filter(Boolean).sort((a, b) => ukMinPay(b) - ukMinPay(a))[0] || '';
+  if (ukPayCheck(code, ukBasePay(r.salary, '')).not_pick) return 'uk pay';
+  return '';
+};
+// the UK lanes' order and daily caps (3e): core first (no cap), professional and finance (finance at most finance_daily_max), the
+// shortage list (tsl_daily_max), sales 3556 last (sales_daily_max); in a lane a master's asked first, London first in the core lane.
+// list: candidates already in pickOrder; UK rows keep the places UK rows held, reordered and capped. used: lane counts so far.
+const UK_LANE_RANK = { Core: 1, Professional: 2, Finance: 2, 'Shortage list': 3, Sales: 4 };
+const ukLaneCap = lane => { const J = ukJ(); return lane === 'Finance' ? Number(J.finance_daily_max ?? 2) : lane === 'Shortage list' ? Number(J.tsl_daily_max ?? 4) : lane === 'Sales' ? Number(J.sales_daily_max ?? 2) : Infinity; };
+// the core lane's tie-break at the same fit (core_lane.tie_break: 2134, 2139, then 2133)
+const coreTie = r => { const L = ((ukJ().core_lane || {}).tie_break) || []; const i = Math.min(...clean(r.uk_code).split(/[ ,]+/).filter(Boolean).map(c => { const k = L.indexOf(c); return k < 0 ? L.length : k; }), L.length); return i; };
+const ukArrange = (list, used = {}) => {
+  if (!ukJ().enabled) return list;
+  const isUk = r => ukMarket(r.market) && !!clean(r.uk_lane);
+  const slots = [], uk = [];
+  list.forEach((r, i) => { if (isUk(r)) { slots.push(i); uk.push({ r, i }); } });
+  if (!uk.length) return list;
+  const flag = (r, w) => new RegExp(w, 'i').test(clean(r.uk_check));
+  uk.sort((a, b) => (UK_LANE_RANK[a.r.uk_lane] || 5) - (UK_LANE_RANK[b.r.uk_lane] || 5) || flag(b.r, "master's asked") - flag(a.r, "master's asked")
+    || (a.r.uk_lane === 'Core' ? flag(b.r, 'London') - flag(a.r, 'London') : 0)
+    || (a.r.uk_lane === 'Core' && b.r.uk_lane === 'Core' && Number(a.r.fit) === Number(b.r.fit) ? coreTie(a.r) - coreTie(b.r) : 0) || a.i - b.i);
+  const keep = [], n = { ...used };
+  for (const x of uk) { const l = x.r.uk_lane; if ((n[l] || 0) >= ukLaneCap(l)) continue; n[l] = (n[l] || 0) + 1; keep.push(x.r); }
+  const out = list.slice();
+  slots.forEach((s, k) => { out[s] = k < keep.length ? keep[k] : null; });
+  return out.filter(Boolean);
+};
+const ukLaneUse = list => { const n = {}; for (const r of list) if (ukMarket(r.market) && clean(r.uk_lane)) n[r.uk_lane] = (n[r.uk_lane] || 0) + 1; return n; };
 const pickOrder = (a, b) => {
   const P = pickCfg(), first = P.first_tracks || ['GTM', 'BA'], hi = Number(P.high_fit || 90);
   const mk = m => { const i = (CFG.market_priority || []).findIndex(g => g.includes(m)); return i < 0 ? 99 : i; };
@@ -2012,10 +2081,10 @@ const dailyPicks = (rows, todayDay, firstToday = false) => {
     taken.set(k, (taken.get(k) || 0) + 1); out.push(filled ? { ...r, filled: true } : r); } };
   const pool = rows.filter(r => inFocus(r.market));
   const top = [];
-  take(gulfSalesOrder(pool.filter(r => !pickWhy(r, todayDay)).sort(pickOrder)), top, false);   // about 1 in 3 Gulf places for AM/AE/BD roles
+  take(ukArrange(gulfSalesOrder(pool.filter(r => !pickWhy(r, todayDay)).sort(pickOrder))), top, false);   // UK lanes and caps   // about 1 in 3 Gulf places for AM/AE/BD roles
   if (top.length < need && Number(P.fill_min_fit) > 0 && Number(P.fill_min_fit) < Number(P.min_fit || 85)) {
     const have = new Set(top.map(r => String(r.id)));
-    take(pool.filter(r => !have.has(String(r.id)) && !blocked.includes(r) && pickWhy(r, todayDay) === 'fit' && !pickWhy(r, todayDay, P.fill_min_fit)).sort(pickOrder), top, true);
+    take(ukArrange(pool.filter(r => !have.has(String(r.id)) && !blocked.includes(r) && pickWhy(r, todayDay) === 'fit' && !pickWhy(r, todayDay, P.fill_min_fit)).sort(pickOrder), ukLaneUse(top)), top, true);
   }
   // still short after the top-up and the 80-84 fill: open roles first published 8-21 days ago
   // (older_fill.min_days..max_days) that pass every other check, ranked below every fresh role. freshness_days stays 7.
@@ -2024,6 +2093,7 @@ const dailyPicks = (rows, todayDay, firstToday = false) => {
     const have = new Set(top.map(r => String(r.id)));
     const older = pool.filter(r => !have.has(String(r.id)) && !blocked.includes(r) && pickWhy(r, todayDay) === 'age' && !pickWhy(r, todayDay, undefined, OF.max_days)
       && (daysAgoOf(r, todayDay) ?? 0) >= Number(OF.min_days || 8)).sort(pickOrder);
+    older.splice(0, older.length, ...ukArrange(older, ukLaneUse(top)));
     const before = top.length; take(older, top, false);
     for (let i = before; i < top.length; i++) top[i] = { ...top[i], older: daysAgoOf(top[i], todayDay) };
   }
@@ -2083,7 +2153,7 @@ const shortlistedRows = (rows, closedIds = new Set(), nextById = new Map()) => r
     return { id: Number(cellOf(r, 'ID')) || cellOf(r, 'ID'), company: cellOf(r, 'Company'), role: cellOf(r, 'Role'), market: cellOf(r, 'Market'),
       job_link: cellOf(r, 'Job Link'), linkedin_link: ocLinkedIn(r) || (isLinkedInJob(cellOf(r, 'LinkedIn URL')) ? cellOf(r, 'LinkedIn URL') : ''), apply_link: cellOf(r, 'Apply Link'),
       posted: Number.isFinite(ms) ? new Date(ms).toISOString().slice(0, 10) : '', has_company_link: !!page, pick: pickRankOf(nextById.has(String(cellOf(r, 'ID'))) ? nextById.get(String(cellOf(r, 'ID'))) : cellOf(r, 'Next Action')) || 0,
-      ...notPickOf(cellOf(r, 'Notes')), ...seniorFillOf(cellOf(r, 'Role'), cellOf(r, 'Notes')) }; })
+      ...notPickOf(cellOf(r, 'Notes')), ...seniorFillOf(cellOf(r, 'Role'), cellOf(r, 'Notes')), ...ukJson(r), ...ukFillOf(r) }; })
   .sort((a, b) => Number(a.id) - Number(b.id));
 // every Pipeline row for the planner (pipeline_<date>.json in files_dir; the 09:00 review task
 // copies it to private/Applications/<date>/pipeline.json). closed: { id: status } for rows this run closes (Expired).
@@ -2093,7 +2163,7 @@ const pipelineRows = (rows, closed = {}) => {
     return { id: Number(id) || id, company: cellOf(r, 'Company'), role: cellOf(r, 'Role'), market: cellOf(r, 'Market'), track: cellOf(r, 'Track'),
       status: closed[id] || cellOf(r, 'Status'), applied: iso(cellOf(r, 'Applied Date')), outreach: iso(cellOf(r, 'Outreach Date')),
       fit: Number(cellOf(r, 'Fit Score')) || cellOf(r, 'Fit Score'), tier: cellOf(r, 'Tier'), posted: iso(cellOf(r, 'Posted Date')),
-      job_link: cellOf(r, 'Job Link'), apply_link: cellOf(r, 'Apply Link'), linkedin_link: cellOf(r, 'LinkedIn URL') || ocLinkedIn(r) }; })
+      job_link: cellOf(r, 'Job Link'), apply_link: cellOf(r, 'Apply Link'), linkedin_link: cellOf(r, 'LinkedIn URL') || ocLinkedIn(r), ...ukJson(r) }; })
     .sort((a, b) => Number(a.id) - Number(b.id));
 };
 // The rows to check, in order: rows marked APPLY TODAY, then rows that could be picked, then other Shortlisted rows, then
@@ -2340,3 +2410,278 @@ const abroadBoost = r => {
   const t = [r.text, r.jd, r.notes].filter(Boolean).join(' ');
   return ABROAD.test(t) || /\b(group|holding|holdings)\b/i.test(String(r.company || '')) || (r.company && dreamTarget(r.company)) ? pts : 0;
 };
+// ---------- UK job code check ----------
+// A UK role may be shortlisted only when its likely occupation code (SOC 2020, from the posting's duties) is RQF 6 or above
+// (Appendix Skilled Occupations, Table 1) or on the Temporary Shortage List. Layer 1: the title class (Config uk_job_code
+// .title_rules). Layer 2: the duties check in the scoring call. Layer 3: an independent second check by another model. The official
+// data (UKSOC) is inserted at build time with //@uksoc; every label says "likely". Other markets never reach these rules.
+const ukJ = () => CFG.uk_job_code || {};
+const ukMarket = m => !!ukJ().enabled && (ukJ().markets || ['UK']).includes(normMarket(m));
+const ukTitleText = t => lc(tidyTitle(String(t == null ? '' : t))).replace(/\((?:m|f|w|d|h|x|\/|\s)+\)|\(all genders\)/g, ' ').replace(/\s+/g, ' ').trim();
+const ukTitleClass = title => {
+  const t = ukTitleText(title), J = ukJ();
+  for (const [words, cls, codes, opt = {}] of J.title_rules || []) {
+    if (opt.lane === 'finance' && J.uk_finance_lane === false) continue;
+    if (opt.lane === 'sales' && J.uk_sales_lane === false) continue;
+    if (opt.if && !opt.if.some(w => hasKw(t, w))) continue;
+    if (opt.unless && opt.unless.some(w => hasKw(t, w))) continue;
+    const hit = String(words).split('|').find(w => w.trim() && hasKw(t, w.trim()));
+    if (hit) return { cls, codes: [...codes], rule: hit.trim(), lane: opt.lane || '' };
+  }
+  return { cls: 'mixed', codes: [], rule: '', lane: '' };
+};
+// a UK core-lane title (GTM / automation engineering): kept from the engineer and forward-deployed title rules and given the GTM track
+const ukCoreTitle = (title, market) => ukMarket(market) && ukTitleClass(title).cls === 'core';
+// the track a UK lane title takes whatever the company's tracks: core lane GTM, finance lane (2422: credit risk, credit, commercial
+// finance analyst) BA; '' otherwise. Such a title is kept from the excluded-title rules in the UK only.
+const ukLaneTrack = (title, market) => { if (!ukMarket(market)) return ''; const c = ukTitleClass(title); return c.cls === 'core' ? 'GTM' : c.cls === 'rqf6' && c.lane === 'finance' ? 'BA' : ''; };
+// a UK sales title the 3556 checker may let through (Account Manager, Key Account Manager, Business Development Manager)
+const ukSalesTitle = (title, market) => { if (!ukMarket(market) || ukJ().uk_sales_lane === false) return false; const c = ukTitleClass(title); return c.cls === 'rqf6' && c.lane === 'sales'; };
+// the official entry for a code: { code, title, table, level, going, ne, tsl, grants }
+const ukCode = c => {
+  const k = String(c == null ? '' : c).trim(); const U = typeof UKSOC !== 'undefined' ? UKSOC : null; const e = U && U.codes && U.codes[k];
+  if (!e) return k === '7' ? { code: '7', title: 'Sales and customer service occupations (major group 7)', table: '', level: 'ineligible', going: 0, ne: 0, tsl: null, grants: 0 } : null;
+  const level = ['1', '3'].includes(e[1]) ? 'rqf6' : ['1a', '3a'].includes(e[1]) ? 'rqf3_5' : 'ineligible';
+  return { code: k, title: e[0], table: e[1], level, going: e[2], ne: e[3], tsl: e[4] ? { until: e[4], scope: e[5] } : null, grants: e[6] };
+};
+const ukCodeTitle = c => { const e = ukCode(c); return e ? e.title : (ukJ().hold_titles || {})[c] || ''; };
+// a code's base-pay minimum: its new-entrant rate when new_entrant is on (already at least the floor), else its going rate
+const ukMinPay = c => { const e = ukCode(c); if (!e) return 0; const fl = ukJ().pay_floor || 33400; return Math.max(fl, ukJ().new_entrant === false ? (e.going || 0) : (e.ne || e.going || 0)); };
+const ukTslCode = c => { const e = ukCode(c); return !!(e && e.tsl) && ['3544', '3133'].includes(String(c)) && ukJ().tsl_lane !== false; };
+const ukHoldText = (code, quote) => `UK: likely a medium-skilled occupation (SOC ${code}${ukCodeTitle(code) ? ' ' + ukCodeTitle(code) : ''}, RQF 3-5)`
+  + (quote ? `, from the duties ('${quote}')` : ': cannot be sponsored for a new Skilled Worker applicant');
+// layer 1 before scoring: '' or the hold text for a hard_hold title (a UK role only)
+const ukHardHold = (title, market) => { if (!ukMarket(market)) return ''; const c = ukTitleClass(title); return c.cls === 'hard_hold' ? ukHoldText(c.codes[0]) : ''; };
+// quotes: the model's quoted duty must be in the stored posting text (spaces, case, quotes and dashes normalised; words in order)
+const ukNorm = s => lc(String(s == null ? '' : s)).replace(/[^a-z0-9£%+]+/g, ' ').replace(/\s+/g, ' ').trim();
+const ukQuoteOk = (quote, text) => { const q = ukNorm(quote); if (q.length < 8 || q.split(' ').length > 30) return false; return (' ' + ukNorm(text) + ' ').includes(' ' + q + ' '); };
+// a model answer (layer 2 fields soc_*, layer 3 fields code/confidence/quote) checked in code
+const ukAnswer = (m, text, layer) => {
+  if (!m || typeof m !== 'object') return { valid: false, why: 'no answer' };
+  const code = String(layer === 3 ? m.code : m.soc_code || '').trim().replace(/^(\d{4}).*$/, '\u00241');
+  const second = layer === 3 ? '' : String(m.soc_second || '').trim().replace(/^(\d{4}).*$/, '\u00241');
+  const conf = Math.max(0, Math.min(1, Number(layer === 3 ? m.confidence : m.soc_confidence) || 0));
+  const quote = clean(layer === 3 ? m.quote : m.soc_evidence).replace(/^["'“‘]+|["'”’]+$/g, '').slice(0, 300);
+  const share = layer === 3 ? null : Math.max(0, Math.min(100, Number(m.soc_share) || 0));
+  const subgroup = clean(layer === 3 ? m.subgroup : m.soc_subgroup).slice(0, 10);
+  const a = { code, second, conf, quote, share, subgroup, valid: true, why: '' };
+  if (!ukCode(code)) return { ...a, valid: false, why: `code ${code || 'missing'} is not in the official list` };
+  if (layer !== 3 && !ukCode(second)) return { ...a, valid: false, why: `second code ${second || 'missing'} is not in the official list` };
+  if (!ukQuoteOk(quote, text)) return { ...a, valid: false, why: 'the quoted duty is not in the posting' };
+  return a;
+};
+// the posting asks for or prefers a master's or postgraduate degree (the user's RQF 7 preference: ranking only, never a gate)
+const ukMastersAsked = text => /\b(?:master'?s(?:\s+degree)?|msc|m\.sc|mba|postgraduate|post-graduate)\b/i.test(String(text || '').replace(/\b(?:scrum|data|ux|web|quiz)\s+master/gi, ' ').replace(/\bmaster\s+data\b/gi, ' '));
+const ukLondon = loc => /\blondon\b/i.test(String(loc || ''));
+// the UK sales checker's duty signals (3556): at least two kinds, and not mainly SDR work
+const ukSalesDuties = text => {
+  const t = lc(text), S = ukJ().sales_signals || {};
+  const kinds = Object.entries(S).filter(([, ws]) => ws.some(w => t.includes(lc(w)))).map(([k]) => k);
+  const sdr = (ukJ().sdr_work || []).filter(w => t.includes(lc(w)));
+  return { kinds, sdr, ok: kinds.length >= 2 && sdr.length < 2, mainly_sdr: sdr.length >= 2 && sdr.length >= kinds.length };
+};
+// base pay (Appendix Skilled Worker SW 14.1-14.2: guaranteed basic gross pay only; OTE, commission, bonus and equity never count).
+// Returns { low, top, stated, ote_only, ote } in GBP a year.
+const ukBasePay = (salary, text) => {
+  const src = [String(salary || ''), String(text || '').slice(0, 20000)].join(' \n ');
+  const re = /£\s?(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s*(k)?(?:\s*(?:-|to|–)\s*£?\s?(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s*(k)?)?/gi;
+  const v = (n, k) => { const x = Number(String(n).replace(/,/g, '')) * (k ? 1000 : 1); return x; };
+  const groups = [];
+  for (const m of src.matchAll(re)) {
+    let lo = v(m[1], m[2] || m[4]), hi = m[3] ? v(m[3], m[4] || m[2]) : lo;
+    if (lo > hi) [lo, hi] = [hi, lo];
+    if (hi < 10000 || hi > 400000) continue;   // hourly or day rates and odd figures are not a yearly salary
+    const before = lc(src.slice(Math.max(0, m.index - 45), m.index)), after = lc(src.slice(m.index + m[0].length, m.index + m[0].length + 45));
+    const win = before + ' | ' + after;
+    if (/per (?:hour|day|week|month)|\/(?:hr|hour|day)|day rate|daily rate/.test(after.slice(0, 18))) continue;
+    if (/budget|bonus pool|allowance|referral|prize|voucher|revenue|turnover|funding|raised|arr\b/.test(before.slice(-25)) && !/salary|base|basic/.test(before.slice(-25))) continue;
+    const ote = /\bote\b|on.target|commission|total (?:comp|package|earnings)|uncapped|\bbonus\b|equity|\bctc\b/.test(after.slice(0, 25)) || /\bote\b|on.target earnings|total (?:comp|package|earnings)|uncapped/.test(before.slice(-20));
+    const base = /\bbase\b|\bbasic\b/.test(after.slice(0, 15)) || /\bbase\b|\bbasic\b/.test(before.slice(-18));
+    groups.push({ lo, hi, ote: ote && !base, base });
+  }
+  const pick = groups.find(g => g.base) || groups.find(g => !g.ote);
+  const ote = groups.filter(g => g.ote).map(g => g.hi).sort((a, b) => b - a)[0] || 0;
+  if (!pick) return { low: 0, top: 0, stated: false, ote_only: !!ote, ote };
+  return { low: pick.lo, top: pick.hi, stated: true, ote_only: false, ote };
+};
+const ukGBP = n => '£' + Math.round(Number(n) || 0).toLocaleString('en-GB');
+// the pay check for a code: { hold, not_pick, note }
+const ukPayCheck = (code, pay) => {
+  const fl = ukJ().pay_floor || 33400, min = ukMinPay(code);
+  if (pay.stated && pay.top < fl) return { hold: `UK: stated base pay ${ukGBP(pay.top)} is under the Skilled Worker minimum (${ukGBP(fl)})`, not_pick: true, note: '' };
+  if (!code || !min) return { hold: '', not_pick: false, note: '' };
+  if (pay.stated && pay.top < min) {
+    if (String(code) === '3556') return { hold: `UK: base pay ${ukGBP(pay.top)} is under the new-entrant minimum ${ukGBP(min)} for SOC 3556 (commission does not count)`, not_pick: true, note: '' };
+    return { hold: '', not_pick: true, note: `base pay ${ukGBP(pay.top)} is under the new-entrant minimum ${ukGBP(min)} for SOC ${code}` };
+  }
+  if (pay.stated && pay.low < min) return { hold: '', not_pick: false, note: `sponsorable only if the base offer is at least ${ukGBP(min)}` };
+  if (!pay.stated) return { hold: '', not_pick: false, note: `base pay not stated${pay.ote_only ? ` (only OTE ${ukGBP(pay.ote)})` : ''}: needs at least ${ukGBP(min)}` };
+  return { hold: '', not_pick: false, note: `base pay ${ukGBP(pay.low)}${pay.top !== pay.low ? ' to ' + ukGBP(pay.top) : ''} meets the new-entrant minimum ${ukGBP(min)}` };
+};
+// the label (3d, 3f, 3g): rqf6 | tsl | borderline | rqf3_5 | pending (layer 3 still to run). { label, code, codes, why }
+// cls: the title class; l2, l3: ukAnswer results (l3 null = not run); lowIndex: the exact title's ONS index entry is RQF 3-5;
+// text: the posting (the sales checker's duties).
+const ukLabel = ({ cls, l2, l3, lowIndex, text, needL3 = true }) => {
+  const J = ukJ(), lmin = J.likely_min ?? 0.7, smin = J.strict_min ?? 0.8, shmin = J.share_min ?? 50;
+  const lv = c => (ukCode(c) || {}).level || '';
+  if (cls === 'hard_hold') return { label: 'rqf3_5', code: '', codes: [], why: 'title' };
+  if (!l2 || !l2.valid) return { label: 'borderline', code: '', codes: [], why: `first check: ${l2 ? l2.why : 'no answer'}` };
+  const strict = ['core', 'mixed'].includes(cls) || !!lowIndex;
+  if (lv(l2.code) !== 'rqf6') {
+    if (ukTslCode(l2.code)) {
+      if (!l3) return needL3 ? { label: 'pending', code: l2.code, codes: [l2.code], why: 'second check to run' } : { label: 'tsl', code: l2.code, codes: [l2.code], why: 'second check not run' };
+      if (!l3.valid) return { label: 'borderline', code: l2.code, codes: [l2.code], why: `second check: ${l3.why}` };
+      if (ukTslCode(l3.code)) return { label: 'tsl', code: l2.code, codes: [l2.code, l3.code], why: 'both checks: shortage list code' };
+      if (lv(l3.code) === 'rqf6') return { label: 'borderline', code: l2.code, codes: [l2.code, l3.code], why: 'the two checks disagree on the level' };
+    }
+    return { label: 'rqf3_5', code: l2.code, codes: [l2.code], why: 'duties' };
+  }
+  const fails = [];
+  const need = strict || String(l2.code) === '3556' ? smin : lmin;
+  if (l2.conf < need) fails.push(`confidence ${l2.conf} under ${need}`);
+  if ((l2.share ?? 0) < shmin) fails.push(`share of duties ${l2.share}% under ${shmin}%`);
+  if (lv(l2.second) && lv(l2.second) !== 'rqf6' && l2.conf < smin) fails.push(`next closest code ${l2.second} is RQF 3-5`);
+  if (String(l2.code) === '3556') {   // the UK sales checker (3g)
+    if (String(l2.second) === '3552' || /^7/.test(String(l2.second))) fails.push(`next closest code ${l2.second} (sales executive)`);
+    const d = ukSalesDuties(text);
+    if (d.mainly_sdr) return { label: 'rqf3_5', code: '3552', codes: [l2.code, '3552'], why: `mainly SDR work (${d.sdr.slice(0, 3).join(', ')})` };
+    if (!d.ok) fails.push(`account-manager duties shown: ${d.kinds.length} of 2 (${d.kinds.join(', ') || 'none'})`);
+  }
+  if (!l3) return needL3 ? { label: 'pending', code: l2.code, codes: [l2.code], why: fails.join('; ') || 'second check to run', fails } : { label: fails.length ? 'borderline' : 'rqf6', code: l2.code, codes: [l2.code], why: fails.join('; ') || 'second check not run (never a pick)', fails };
+  if (!l3.valid) return { label: 'borderline', code: l2.code, codes: [l2.code], why: `second check: ${l3.why}` };
+  const codes = [...new Set([l2.code, l3.code])];
+  if (lv(l3.code) !== 'rqf6') return { label: 'borderline', code: l2.code, codes, why: `the two checks disagree on the level (${l2.code} and ${l3.code})` };
+  if (strict && l3.conf < smin) fails.push(`second check confidence ${l3.conf} under ${smin}`);
+  if (String(l2.code) === '3556' && String(l3.code) !== '3556') fails.push(`second check gave ${l3.code}, not 3556`);
+  if (fails.length) return { label: 'borderline', code: l2.code, codes, why: fails.join('; ') };
+  // two different RQF 6 codes: both kept, the higher pay minimum used
+  const code = codes.slice().sort((a, b) => ukMinPay(b) - ukMinPay(a))[0];
+  return { label: 'rqf6', code, codes, why: codes.length > 1 ? 'two RQF 6 codes' : 'two checks agree' };
+};
+// the lane of a labelled role: Core, Professional, Finance, Shortage list, Sales ('' when not a pick lane)
+const ukLaneOf = (label, code, cls) => {
+  if (label === 'tsl') return 'Shortage list';
+  if (label !== 'rqf6') return '';
+  const c = String(code), core = (ukJ().core_lane || {}).codes || ['2134', '2139', '2133'];
+  if (c === '3556') return 'Sales';
+  if (c === '2422') return 'Finance';
+  if (core.includes(c) && (c !== '2133' || cls === 'core')) return 'Core';
+  return 'Professional';
+};
+// the exact title (lower case, tidied) is an ONS index title whose code is not RQF 6 (3d: such a title needs 0.8 in both checks)
+const ukLowIndex = title => { const L = typeof UKSOC_LOW !== 'undefined' ? UKSOC_LOW : {}; const t = ukTitleText(title).replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim(); return L[t] || ''; };
+// layer 2: the scoring prompt's UK block for the postings that need it ('' when none). Candidate codes by title; the SSC tasks of the
+// codes the titles point to and their rivals (at most 8 sub-groups, 2 tasks each), so the model tells close codes apart by duties.
+const ukPromptBlock = postings => {
+  const J = ukJ(), need = (postings || []).filter(p => ukMarket(p.job_market || p.market) && ukTitleClass(p.title).cls !== 'hard_hold');
+  if (!need.length) return { ids: [], text: '' };
+  const CD = typeof UKSOC_CAND !== 'undefined' ? UKSOC_CAND : { cand: {}, ssc: {} };
+  const list = (J.candidates || []).map(c => `${c} ${ukCodeTitle(c) || (c === '7' ? 'Sales and customer service occupations (any code in major group 7)' : '')}`).join('\n');
+  const likely = [...new Set(need.flatMap(p => { const c = ukTitleClass(p.title).codes; return [...c, ...c.flatMap(x => (J.rivals || {})[x] || [])]; }))];
+  const subs = [];
+  for (const c of likely) for (const [sug, [title, tasks]] of Object.entries((CD.ssc || {})[c] || {}).slice(0, 2)) if (subs.length < 8)
+    subs.push(`- ${sug} ${title}: ${tasks.slice(0, 2).map(t => String(t).replace(/…$/, '').slice(0, 90)).join('; ')}`);
+  const text = `UK OCCUPATION CODE (only for job_ids ${need.map(p => p.job_id).join(', ')}): from the posting's duties and requirements, not its title, choose the closest UK SOC 2020 unit group from this list. Judge by what the person will spend most of their time doing.
+${list}
+Tasks that tell close codes apart (UK Standard Skills Classification):
+${subs.join('\n') || '- none'}
+For those job_ids only, add: "soc_code": "" (4 digits from the list, or "7"), "soc_second": "" (the next closest code), "soc_confidence": 0.0 (0 to 1), "soc_evidence": "" (at most 20 words copied exactly from the posting's duties), "soc_share": 0 (the share of the duties, 0 to 100, that fit soc_code), "soc_subgroup": "" (a sub-group above, when one fits).`;
+  return { ids: need.map(p => p.job_id), text };
+};
+// Score & Gates / UK Check Gates: one UK role's check. p: the posting (title, description, salary, pinned); m: the scoring reply's
+// entry (layer 2 fields); l3: the second check's answer for this role (null before it runs, or { skipped: why }). Returns
+// { hold, uk }: hold = the Holds reason ('' = kept); uk = what Build Run Output writes (columns, Notes) and the picks read.
+// a UK posting that places the hire at a client (client_placement or uk_job_code.placement_patterns;
+// client_placement_exempt firms never): the quote, or ''
+const ukPlacement = (text, company = '') => {
+  if (ukJ().placement_hold === false || placementExempt(company)) return '';
+  const q = clientPlacement(text, company); if (q) return q;
+  const t = String(text || '').slice(0, 6000);
+  for (const p of ukJ().placement_patterns || []) { const m = t.match(new RegExp(p, 'i')); if (m) return quoteAround(t, m.index, m[0].length); }
+  return '';
+};
+const UK_PLACEMENT_HOLD = 'UK: placed at a client (Skilled Worker SW 5.6 bars sponsoring a hire to a third party)';
+const ukGate = (p, m, fit, l3) => {
+  const J = ukJ(), tc = ukTitleClass(p.title), desc = String(p.description || '');
+  const l2 = tc.cls === 'hard_hold' ? null : ukAnswer(m, desc, 2);
+  const pay = ukBasePay(p.salary, desc);
+  const uk = { cls: tc.cls, title_codes: tc.codes, rule: tc.rule, l2: l2 ? { code: l2.code, second: l2.second, conf: l2.conf, share: l2.share, quote: l2.quote, subgroup: l2.subgroup, valid: l2.valid, why: l2.why } : null,
+    l3: null, label: '', code: '', codes: [], why: '', lane: '', min_pay: 0, pay_note: '', not_pick: false, masters: ukMastersAsked(desc) ? 1 : 0, london: ukLondon(p.location) ? 1 : 0,
+    pay: pay.stated ? { low: pay.low, top: pay.top } : null, checked: CFG.today };
+  if (tc.cls === 'hard_hold') { const code = tc.codes[0]; Object.assign(uk, { label: 'rqf3_5', code, codes: [code], why: `title (${tc.rule})` }); return { hold: p.pinned ? '' : ukHoldText(code), uk }; }
+  const placed = ukPlacement(desc, p.company);
+  if (placed) uk.placement = placed;
+  if (!l2.valid) { Object.assign(uk, { label: 'unchecked', why: `first check could not run: ${l2.why}`, not_pick: true }); return { hold: '', uk }; }
+  const needL3 = J.second_check !== false && Number(fit) >= Number(J.second_check_min_fit ?? 80);
+  let a3 = null;
+  if (l3 && !l3.skipped) { a3 = ukAnswer(l3, desc, 3); uk.l3 = { code: a3.code, conf: a3.conf, quote: a3.quote, subgroup: a3.subgroup, valid: a3.valid, why: a3.why }; }
+  const lab = ukLabel({ cls: tc.cls, l2, l3: a3, lowIndex: ukLowIndex(p.title), text: desc, needL3 });
+  Object.assign(uk, { label: lab.label, code: lab.code, codes: lab.codes, why: lab.why });
+  if (lab.label === 'pending' && l3 && l3.skipped) Object.assign(uk, { label: 'unchecked', why: `second check not run: ${l3.skipped}`, not_pick: true });
+  const code = lab.code || l2.code;
+  uk.lane = ukLaneOf(lab.label === 'pending' || uk.label === 'unchecked' ? (ukCode(code) || {}).level === 'rqf6' ? 'rqf6' : ukTslCode(code) ? 'tsl' : '' : lab.label, code, tc.cls);
+  if (lab.label === 'rqf3_5') return { hold: p.pinned ? '' : ukHoldText(code, l2.quote), uk };
+  if (lab.label === 'borderline') {
+    const two = [...new Set([...(lab.codes || []), l2.second].filter(Boolean))].slice(0, 2);
+    return { hold: p.pinned ? '' : `UK: borderline occupation code (${two.map(c => `${c} ${ukCodeTitle(c)}`).join(' or ')}): your call (${lab.why}). Add the posting as a Job Link to keep it.`, uk };
+  }
+  const pc = ukPayCheck(code, pay);
+  uk.min_pay = ukMinPay(code); uk.pay_note = pc.note || pc.hold; uk.not_pick = uk.not_pick || pc.not_pick;
+  if (pc.hold) return { hold: p.pinned ? '' : pc.hold, uk };
+  if (placed) { uk.not_pick = true; uk.pay_note = uk.pay_note || ''; return { hold: p.pinned ? '' : `${UK_PLACEMENT_HOLD} ('${placed}').`, uk }; }
+  return { hold: '', uk };
+};
+// the Notes line (3e): "UK job code (likely): 2431 Management consultants and business analysts, RQF 6+. Likely RQF 6: two checks
+// agree ('<quote>'). New-entrant minimum £35,100 base. About 1,700 Skilled Worker visas a year in this code. (tables of ...)"
+const ukNotesLine = (uk, checked) => {
+  if (!uk || !uk.label) return '';
+  const e = ukCode(uk.code) || {}, lvl = e.level === 'rqf6' ? 'RQF 6+' : ukTslCode(uk.code) ? 'RQF 3-5, Temporary Shortage List' : 'RQF 3-5';
+  const quote = (uk.l2 && uk.l2.quote) ? ` ('${uk.l2.quote}')` : '';
+  const what = { rqf6: `Likely RQF 6: ${uk.why}${quote}.`, tsl: `Shortage list lane: ${uk.why}${quote}.`, borderline: `Borderline: ${uk.why}${quote}; your call.`,
+    rqf3_5: `Likely RQF 3-5: ${uk.why}${quote}.`, pending: `Second check to run${quote}: not a pick until checked.`, unchecked: `Check not finished (${uk.why}): not a pick until checked.` }[uk.label] || '';
+  const codes = (uk.codes || []).length > 1 ? ` Codes ${uk.codes.join(' and ')} (the higher minimum used).` : '';
+  const pay = uk.min_pay ? ` New-entrant minimum ${ukGBP(uk.min_pay)} base${uk.pay_note ? `: ${uk.pay_note}` : ''}.` : uk.pay_note ? ` ${uk.pay_note}.` : '';
+  const g = Number(e.grants) > 0 ? ` About ${Number(e.grants) >= 1000 ? (Math.round(Number(e.grants) / 100) * 100).toLocaleString('en-GB') : Math.round(Number(e.grants) / 10) * 10 || Number(e.grants)} Skilled Worker visas a year in this code.` : '';
+  const tsl = uk.label === 'tsl' ? ` Temporary Shortage List lane (${uk.code} ${e.title}, on the list to ${ukDate(e.tsl ? e.tsl.until : '')}): sponsorable only while the code is on the list; no partner or children can join; no further Skilled Worker visa in this code after the list ends.` : '';
+  const s3556 = String(uk.code) === '3556' ? ' 3556 is in Table 1 today; the Migration Advisory Committee\'s July 2026 report treated it as below degree level, so watch the daily rule check.' : '';
+  return `UK job code (likely): ${uk.code}${e.title ? ' ' + e.title : ''}, ${lvl}. ${what}${codes}${pay}${g}${tsl}${s3556} ${ukRulesDate(checked)}`.replace(/\s+/g, ' ').trim();
+};
+// the five Pipeline columns (empty for other markets)
+const ukColumns = uk => {
+  if (!uk || !uk.label) return { 'UK Job Code': '', 'UK Skill Level': '', 'UK Lane': '', 'UK Min Base Pay': '', 'UK Code Check': '' };
+  const chk = uk.label === 'unchecked' ? `not finished ${uk.checked}: ${uk.why}` : uk.label === 'pending' ? `first check only ${uk.checked}` : uk.cls === 'hard_hold' ? `title ${uk.checked} (${uk.rule})`
+    : `${uk.l3 && uk.l3.valid ? 'two checks' : 'first check'} ${uk.checked}: ${(uk.l2 || {}).code || ''}${uk.l3 && uk.l3.code ? ' / ' + uk.l3.code : ''}${uk.why ? ' (' + uk.why + ')' : ''}`
+      + (uk.london ? '; London' : '') + (uk.masters ? "; master's asked" : '');
+  return { 'UK Job Code': [...new Set((uk.codes && uk.codes.length ? uk.codes : [uk.code]).filter(Boolean).map(String))].join(', '), 'UK Skill Level': UK_SKILL[uk.label] || '', 'UK Lane': uk.lane || '',
+    'UK Min Base Pay': uk.min_pay || '', 'UK Code Check': chk.slice(0, 250) };
+};
+// the UK fields of a Pipeline row in the files for the tasks (picks, shortlisted and pipeline json): empty for other markets
+const ukJson = r => { const v = k => clean(cellOf(r, k)); if (!v('UK Skill Level') && !v('UK Job Code') && !v('UK Code Check')) return {};   // 12 Dec (fix b): a pending row keeps its label in pipeline.json
+  return { uk_job_code: v('UK Job Code'), uk_skill_level: v('UK Skill Level'), uk_lane: v('UK Lane'), uk_min_base_pay: Number(v('UK Min Base Pay')) || '', uk_code_check: v('UK Code Check') }; };
+// a UK Shortlisted row the planner's fill must skip: no likely RQF 6 or shortage-list label from both checks
+const ukFillOf = r => { if (!ukMarket(cellOf(r, 'Market')) || NOT_PICK_RE.test(String(cellOf(r, 'Notes') || ''))) return {};
+  const w = ukPickWhy({ uk_level: cellOf(r, 'UK Skill Level'), uk_check: cellOf(r, 'UK Code Check'), uk_code: String(cellOf(r, 'UK Job Code') || ''), salary: cellOf(r, 'Salary (as listed)') });
+  return w ? { fill_ok: false, not_pick: `UK job code: ${w.replace(/^uk /, '')} (not a fill)` } : {}; };
+// a row withdrawn by the UK job code re-check (Notes "Withdrawn 12 Dec: UK job code, ..."): not a reason to skip the company
+const ukCodeWithdrawn = notes => /Withdrawn[^\n]{0,80}UK job code/i.test(String(notes || ''));
+const UK_SKILL = { rqf6: 'Likely RQF 6', tsl: 'Shortage list lane', borderline: 'Borderline', rqf3_5: 'Likely RQF 3-5' };
+// a UK Shortlisted row whose posting text the agent does not have yet (text_queue.json)
+const UK_TEXT_PENDING = 'not checked yet (posting text pending)';
+const UK_PENDING_NOTE = 'UK job code: ' + UK_TEXT_PENDING;
+const ukPendingCols = () => ({ 'UK Job Code': '', 'UK Skill Level': '', 'UK Lane': '', 'UK Min Base Pay': '', 'UK Code Check': UK_TEXT_PENDING });
+const ukTextPending = check => clean(check) === UK_TEXT_PENDING;
+// the queue entry for a Shortlisted row with no text: the links a reader may open (LinkedIn only through the fix task's Chrome)
+const textQueueEntry = (r, todayDay) => {
+  const links = [r.job_link, r.apply_link, r.linkedin_link].map(u => clean(unlink(u || ''))).filter(u => /^https?:\/\//i.test(u));
+  const uniq = [...new Set(links)], other = uniq.find(u => !/linkedin\.com/i.test(u)) || '', li = uniq.find(u => /linkedin\.com\/jobs\/view\//i.test(u)) || '';
+  return { id: String(r.id), company: coName(r.company), role: r.role, market: r.market, fit: r.fit, added: r.added ? xlToIso(r.added) : '',
+    age_days: r.added ? todayDay - r.added : null, link: other, linkedin: li, reader: other ? 'browser' : li ? 'chrome' : 'none', uk: ukMarket(r.market) };
+};
+// a job-board posting the posting-text queue may read for a source role that is not in Pipeline yet
+// (Glassdoor or Indeed, no text): 'src:glassdoor:<id>' or 'src:indeed:<jk>'; '' for any other link
+const srcQueueKey = u => { u = String(u || ''); const g = u.match(/glassdoor\.[a-z.]+\/[^\s"]*?[?&](?:jl|jobListingId)=(\d{6,})/i); if (g) return 'src:glassdoor:' + g[1];
+  const j = /indeed\./i.test(u) && u.match(/[?&](?:jk|vjk)=([a-f0-9]{8,})/i); return j ? 'src:indeed:' + j[1].toLowerCase() : ''; };
+// the rules' date for the Notes lines: "(tables of 11 Nov 2025, checked 12 Dec)"
+const ukDate = d => { const x = new Date(String(d || '').slice(0, 10) + 'T12:00:00Z'); return isNaN(x) ? '' : x.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }); };
+const ukRulesDate = checked => { const U = typeof UKSOC !== 'undefined' ? UKSOC : {}; const f = ukDate;
+  const c = f(checked || CFG.today || U.fetched); return `(tables of ${f(U.v) || 'unknown date'}${c ? `, checked ${c.replace(/ \d{4}$/, '')}` : ''})`; };

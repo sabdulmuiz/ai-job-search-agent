@@ -44,7 +44,9 @@ function agentValues() {
   return {
     pipeline: { 'Status': [S.status, 'Expired', 'Not accepting applications'], 'Track': tracks, 'Market': markets, 'Tier': ['A', 'B'],
       'Source': [...new Set([...S.sources.map(s => s[1]), 'Company site', 'Other'])], 'Visa Sponsored?': ['Yes', 'No', 'Unknown'],
-      'CV Version': [S.cv_version.A, ...new Set([...tracks, ...Object.values(C.cv_master_by_title || {}).flatMap(Object.values)])] },   // each track's own master (a product analyst writes BA)
+      'CV Version': [S.cv_version.A, ...new Set([...tracks, ...Object.values(C.cv_master_by_title || {}).flatMap(Object.values)])],   // each track's own master (a product analyst writes BA)
+      // the UK job code columns (Claude in Excel adds these drop-downs; Graph cannot)
+      'UK Skill Level': ['Likely RQF 6', 'Shortage list lane', 'Borderline', 'Likely RQF 3-5'], 'UK Lane': ['Core', 'Professional', 'Finance', 'Shortage list', 'Sales'] },
     outreach: { 'Type': ['Hiring manager', 'Hiring team', 'Recruiter', 'Alumni'], 'Market': markets, 'Channel': ['Email', 'LinkedIn'],
       'Ask Variant': Object.keys(C.ab_test.asks.hiring_manager) },
     // Target Companies: the agent writes a Market only for companies it adds from discovery

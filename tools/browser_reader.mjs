@@ -25,6 +25,20 @@ const outFile = flag('--out', dir ? path.join(dir, 'browser_jobs.json') : '');
 const only = (flag('--only', '') || '').toLowerCase();
 const maxDetails = Number(flag('--details', 4));
 if (!sitesFile || !outFile) { console.error('usage: node tools/browser_reader.mjs --dir <files folder> [--sites f] [--out f]'); process.exit(2); }
+// the daily official-data fetch (tools/uk_official_data.py --if-due) runs first, before the
+// 07:43 run, also while the agent is Paused (it fetches public data only); a failure is logged and never stops the reader.
+if (!args.includes('--no-official') && dir) {
+  const py = new URL('./uk_official_data.py', import.meta.url).pathname;
+  const r = (await import('node:child_process')).spawnSync('python3', [py, '--if-due', '--dir', dir], { encoding: 'utf8', timeout: 300000, env: { ...process.env, PATH: `/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:${process.env.PATH || ''}` } });
+  console.log(`${new Date().toISOString()} ${((r.stdout || '') + (r.stderr || '')).trim().split('\n').slice(0, 8).join(' | ') || 'official data: no output'}`);
+}
+// while the agent is Paused (control box), the reader reads nothing and writes nothing. The check is the owner's
+// private/agent_paused.mjs when it exists (exit 10 = paused); --ignore-pause or no such file skips it.
+{ const chk = new URL('../private/agent_paused.mjs', import.meta.url).pathname;
+  if (!args.includes('--ignore-pause') && fs.existsSync(chk)) {
+    const r = (await import('node:child_process')).spawnSync(process.execPath, [chk], { encoding: 'utf8', timeout: 200000 });
+    if (r.status === 10) { console.log(`${new Date().toISOString()} agent paused: nothing to do`); process.exit(0); }
+  } }
 
 // the agent's own Config and rules (titles, markets), loaded as the careers tool does
 const read = f => fs.readFileSync(new URL('../src/nodes/' + f, import.meta.url), 'utf8');
@@ -236,7 +250,55 @@ for (const s of sites) {
   console.log(`${st.status.padEnd(7)} ${String(Math.round(st.ms / 1000)).padStart(3)} s  ${s.board}  ${st.note}${st.ats_seen.length ? '  [runs on ' + st.ats_seen.map(a => `${a.platform} ${a.board}`).join(', ') + ']' : ''}`);
   await jitter();
 }
-if (browser) await browser.close();
+// the posting-text queue's pages other than LinkedIn (text_queue.json from the run), logged out, one at a
+// time, gap_s apart, within the day's cap (tools/text_queue.mjs); the first block, sign-in page or 429 stops the queue for the day.
+// LinkedIn entries are left for the 09:00 review (the user's signed-in Chrome; 10:11 fix task as fallback). Texts go into pick_texts.json by Pipeline ID.
+// a block on a job board in chrome_hosts (Glassdoor, Indeed) does not stop the queue: that page and the rest of that
+// host's pages are marked failed for today (never retried here) and go to the signed-in Chrome read; a block anywhere else stops this reader.
+let qBrowser = browser;
+if (!args.includes('--no-queue') && dir && fs.existsSync(path.join(dir, 'text_queue.json'))) {
+  const TQ = await import('./text_queue.mjs');
+  const qcfg = { daily_max: Number(((C.daily_picks || {}).text_queue || {}).daily_max || 25), gap: ((C.daily_picks || {}).text_queue || {}).gap_s || [10, 20],
+    hosts: ((C.daily_picks || {}).text_queue || {}).chrome_hosts || TQ.QUEUE_DEFAULTS.chrome_hosts };
+  const boardHost = u => { const h = String(u || '').replace(/^https?:\/\//i, '').split('/')[0]; return qcfg.hosts.find(x => new RegExp('(^|\\.)' + x + '\\.', 'i').test(h)) || ''; };
+  const hostBlocked = {};
+  const pF = path.join(dir, 'pick_texts.json'), sF = path.join(dir, 'text_queue_state.json');
+  const queue = JSON.parse(fs.readFileSync(path.join(dir, 'text_queue.json'), 'utf8'));
+  let store = JSON.parse(fs.existsSync(pF) ? fs.readFileSync(pF, 'utf8') : '{}'), state = TQ.stateOf(dir);
+  const left = TQ.leftToday({ queue, store, state, reader: 'browser', dailyMax: qcfg.daily_max, hosts: qcfg.hosts });
+  result.text_queue = { asked: left.length, saved: 0, failed: [], stopped: TQ.stoppedFor(state, 'browser') || '', to_chrome: 0 };
+  if (left.length && !qBrowser) qBrowser = await chromium.launch({ headless: true });
+  for (const [k, q] of left.entries()) {
+    if (!(await awake('before queue ' + q.id))) break;
+    if (hostBlocked[boardHost(q.link)]) { state = TQ.failState(state, q.id, `${boardHost(q.link)} blocked the logged-out reader today`); result.text_queue.to_chrome++; continue; }
+    if (k) await sleep(1000 * (qcfg.gap[0] + Math.random() * (qcfg.gap[1] - qcfg.gap[0])));
+    const ctx = await qBrowser.newContext({ userAgent: UA, locale: 'en-GB', viewport: { width: 1280, height: 900 } });
+    const page = await ctx.newPage();
+    try {
+      const resp = await page.goto(q.link, { waitUntil: 'domcontentloaded', timeout: SITE_S * 1000 });
+      await page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => {});
+      const why = await blockedWhy(page, resp);
+      if (why && boardHost(q.link)) { hostBlocked[boardHost(q.link)] = why; state = TQ.failState(state, q.id, `${why} (logged out)`); result.text_queue.to_chrome++; result.text_queue.failed.push({ id: q.id, why });
+        console.log(`queue   ${q.id} ${q.company}: ${why}: left to the signed-in Chrome read`); await ctx.close(); continue; }
+      if (why) { state = TQ.stopState(state, `browser reader: ${why} at ${new URL(q.link).hostname}`, 'browser'); result.text_queue.stopped = TQ.stoppedFor(state, 'browser'); await ctx.close(); break; }
+      const text = await page.evaluate(() => {
+        for (const s of document.querySelectorAll('script[type="application/ld+json"]')) { try { const j = JSON.parse(s.textContent); const a = [].concat(j['@graph'] || j); const jp = a.find(x => x && /JobPosting/.test(x['@type'])); if (jp && jp.description) { const d = document.createElement('div'); d.innerHTML = jp.description; return d.innerText; } } catch (e) {} }
+        return (document.querySelector('main') || document.body || {}).innerText || '';
+      }).catch(() => '');
+      const r = TQ.saveText({ store, state, id: q.id, text, from: 'browser', link: q.link, company: q.company, role: q.role });
+      store = r.store; state = r.state; result.text_queue.saved++;
+      console.log(`queue   ${q.id} ${q.company}: saved ${store['id:' + q.id].jd.length} characters`);
+    } catch (e) { if (/sign-in or warning/.test(String(e.message)) && !boardHost(q.link)) { state = TQ.stopState(state, `browser reader: sign-in or warning page at ${q.link}`, 'browser'); result.text_queue.stopped = TQ.stoppedFor(state, 'browser'); }
+      else if (/sign-in or warning/.test(String(e.message))) hostBlocked[boardHost(q.link)] = 'sign-in or warning page';
+      state = TQ.failState(state, q.id, String(e.message || e).split('\n')[0]); if (boardHost(q.link)) result.text_queue.to_chrome++;
+      result.text_queue.failed.push({ id: q.id, why: String(e.message || e).split('\n')[0].slice(0, 120) }); console.log(`queue   ${q.id} ${q.company}: ${String(e.message || e).split('\n')[0].slice(0, 120)}`); }
+    await ctx.close().catch(() => {});
+    if (TQ.stoppedFor(state, 'browser')) break;
+  }
+  if (result.text_queue.saved) { fs.writeFileSync(pF + '.tmp', JSON.stringify(store)); fs.renameSync(pF + '.tmp', pF); }
+  fs.writeFileSync(sF + '.tmp', JSON.stringify(state)); fs.renameSync(sF + '.tmp', sF);
+}
+if (qBrowser) await qBrowser.close();
 // power state at the start of the morning (pmset), so a slow morning on battery or after a dark wake shows in the daily review
 result.power = powerState(true);
 console.log(`power: ${result.power.source}${result.power.dark_wake ? ', last wake was a dark wake' : ''} (${result.power.last_wake || 'no wake logged'})`);

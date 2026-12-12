@@ -111,3 +111,46 @@ export function chooseExamples(set, got, { max = 8 } = {}) {
   return lines.slice(0, max);
 }
 export const nextVersion = v => { const m = String(v || '').match(/cal-(\d+)/); return 'cal-' + (m ? Number(m[1]) + 1 : 1); };
+
+// ---- 11 Dec 2026: calibration between Sundays ----
+// Fit disagreements since the last calibration: a role the model scored 90 or more that the planner skipped for fit, or a role
+// scored under 75 that you applied to. No model calls. since: 'YYYY-MM-DD' (the last calibration's date; decisions after it count).
+export function fitDisagreements({ reviews = [], pipeline = [], since = '' }) {
+  const byId = new Map(pipeline.map(r => [String(r.id), r]));
+  const out = [], seen = new Set();
+  for (const rv of [...reviews].sort((a, b) => String(a.date).localeCompare(String(b.date)))) {
+    if (since && !(String(rv.date) > since)) continue;
+    for (const it of rv.items || []) {
+      const id = String(it.id), row = byId.get(id) || {}, fit = num(row.fit);
+      if (it.verdict !== 'SKIP' || fit == null || fit < 90 || seen.has(id)) continue;
+      if (!FIT_SKIP_RE.test(it.reason || '') || NON_FIT_SKIP_RE.test(it.reason || '')) continue;
+      seen.add(id); out.push({ id, kind: 'skipped_high', fit, date: rv.date, company: row.company || it.company || '', role: row.role || it.title || '' });
+    }
+  }
+  for (const r of pipeline) {
+    const id = String(r.id), fit = num(r.fit), applied = String(r.applied || '').slice(0, 10);
+    if (seen.has(id) || fit == null || fit >= 75 || !APPLIED_STATUSES.includes(r.status) || !/^\d{4}-\d\d-\d\d$/.test(applied)) continue;
+    if (since && !(applied > since)) continue;
+    seen.add(id); out.push({ id, kind: 'applied_low', fit, date: applied, company: r.company || '', role: r.role || '' });
+  }
+  return out;
+}
+export function disagreementLine(list, since) {
+  const from = since ? ` since the last calibration (${since})` : '';
+  if (!list.length) return `Fit disagreements: none${from}.`;
+  const what = d => d.kind === 'skipped_high' ? `fit ${d.fit}, planner skipped for fit` : `fit ${d.fit}, you applied`;
+  return `Fit disagreements: ${list.length}${from}: ` + list.map(d => `${d.id} ${d.company} (${what(d)})`).join('; ') + '.';
+}
+// The evening early trigger: run the calibration tonight only when all of these hold. Groq's day is the UTC day; the next morning
+// run starts on a new UTC day, so tonight's calls never take its tokens, but they share today's allowance with this morning's runs.
+// s: { count, min, hm (local HHMM), after_hm, running, on_mains, groq_used_today, allowance, reserve, need }
+export function triggerDecision(s) {
+  const min = s.min ?? 5, after = s.after_hm ?? 2030;
+  if ((s.count || 0) < min) return { go: false, why: `${s.count || 0} fit disagreements since the last calibration (needs ${min})` };
+  if ((s.hm ?? 0) < after) return { go: false, why: `before ${String(after).padStart(4, '0').replace(/(\d\d)$/, ':$1')}` };
+  if (s.running) return { go: false, why: 'an n8n run is going' };
+  if (!s.on_mains) return { go: false, why: 'the Mac is on battery' };
+  const left = Number(s.allowance || 0) - Number(s.groq_used_today || 0) - Number(s.reserve || 0);
+  if (!Number.isFinite(left) || left < Number(s.need || 0)) return { go: false, why: `Groq: ${Math.max(0, Math.round(left))} tokens left today after the reserve, about ${s.need} needed` };
+  return { go: true, why: `${s.count} fit disagreements`, budget: Math.max(0, Math.floor(left)) };
+}

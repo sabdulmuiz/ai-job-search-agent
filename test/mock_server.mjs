@@ -13,6 +13,8 @@ const DAY = 86400000;
 const ago = d => new Date(Date.now() - d * DAY).toISOString();
 const log = [];
 
+const CAMDEN_JD = 'Camden Automation builds revenue software. You will design and build automated workflows in n8n and Python that connect our CRM, billing and product data, write integrations against REST APIs, and maintain the systems the sales team runs on. 1-3 years of experience building software or automations.';
+const CAMDEN_OPS_JD = 'Camden Automation builds revenue software. You will keep CRM records accurate, process deal desk requests, prepare weekly pipeline reports for sales managers and coordinate quote approvals. 1-3 years of experience in sales administration or operations.';
 const GOOD_JD = 'We are a B2B SaaS data platform. You will build dashboards in Power BI and SQL, analyse pipeline data in HubSpot and support sales forecasting. 2-4 years of experience in analytics or B2B sales operations.';
 
 // ---- Batch C: job sources (made-up companies and people) ----
@@ -22,6 +24,8 @@ const liCard = (id, t, cl) => `<table><tr><td><a href="${SAFE('https://www.linke
 const ALERT_MAIL = {
   'jobalerts-noreply@linkedin.com': [`<html><body><p>Your job alert</p>${liCard('4100000001', 'Revenue Operations Analyst', 'Sandstone Labs · Muscat, Oman')}${liCard('4100000002', 'Data Analyst', 'Falcon Analytics · Dubai, United Arab Emirates')}${liCard('4100000003', 'Head of Revenue Operations', 'Big Corp · Riyadh, Saudi Arabia')}<a href="https://www.linkedin.com/comm/jobs/search">See all jobs</a></body></html>`],
   'donotreply@jobalert.indeed.com': [`<div><a href="${SAFE('https://pk.indeed.com/rc/clk/dl?jk=aa11bb22cc33dd44&from=ja')}"><h2>Business Analyst</h2></a><div>Lotus Trading</div><div>Lahore</div><div>Easily apply</div><div>3 days ago</div></div>`],
+  // a Glassdoor alert in Glassdoor's card shape (company, rating, title, place, pay, age); made-up company
+  'noreply@glassdoor.com': [`<table><tr><td><a href="${SAFE('https://www.glassdoor.co.uk/partner/jobListing.htm?pos=101&uido=TESTUSER&jobListingId=1010999000001&jrtk=TESTTOKEN')}">Glasswing Analytics</a><br>4.0 ★<br>GTM Engineer<br>London, England<br>£55k - £70k (Glassdoor Est.)<br>1d</td></tr></table>`],
   'jobs@gulftalent.com': [`<p>Latest jobs for you</p><a href="https://www.gulftalent.com/qatar/jobs/commercial-analyst-660001?utm_source=alert&amp;jwt=TEST.TOKEN.SIG"><b>Commercial Analyst</b></a><p>Gulf Bright Trading</p><p>Doha, Qatar</p><p>2 days ago</p>`]
 };
 const jobLd = ({ title, datePosted, place }) => `<!doctype html><html><head><title>${title}</title><script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'JobPosting', title, datePosted,
@@ -31,7 +35,7 @@ const LI_SEARCH = `<html><body><ul>${[['4100000005', 'Sales Operations Analyst',
   `<li><div class="base-card" data-entity-urn="urn:li:jobPosting:${id}"><h3 class="base-search-card__title">${t}</h3><h4 class="base-search-card__subtitle"><a>${co}</a></h4><span class="job-search-card__location">${loc}</span><time datetime="${ago(1).slice(0, 10)}"></time></div></li>`).join('')}</ul></body></html>`;
 const apifyActor = (actor, inp) => {
   if (/alfalfa/.test(actor)) return [
-    { id: '4100000001', title: 'Revenue Operations Analyst', companyName: 'Sandstone Labs', location: 'Muscat, Oman', postedAgo: '5 hours ago', postedAt: ago(0).slice(0, 10),
+    { id: '4100000001', inputUrl: ((inp.startUrls || [])[0] || {}).url || '', title: 'Revenue Operations Analyst', companyName: 'Sandstone Labs', location: 'Muscat, Oman', postedAgo: '5 hours ago', postedAt: ago(0).slice(0, 10),
       descriptionText: GOOD_JD + ' ' + 'You will run our HubSpot and Salesforce reporting. '.repeat(6), jobPosterName: 'Rana Aziz', jobPosterTitle: 'Head of Revenue Operations at Sandstone Labs', jobPosterProfileUrl: 'https://om.linkedin.com/in/rana-aziz-sl' },
     { id: '4100000009', title: 'Data Analyst', companyName: 'Recent Co', location: 'Dubai, United Arab Emirates', postedAgo: '1 day ago', descriptionText: GOOD_JD, applyUrl: 'https://recent.example/jobs/650?utm_source=linkedin' } ];
   // one country a run (UK, UAE, Saudi Arabia in turn); the mock answers whichever is picked
@@ -73,6 +77,11 @@ const greenhouse = {
   kingswaydata: { jobs: [
     { id: 1201, title: 'Business Analyst', absolute_url: 'https://boards.greenhouse.io/kingswaydata/jobs/1201', location: { name: 'London, United Kingdom' }, first_published: ago(2), content: GOOD_JD + ' We are unable to offer visa sponsorship for this role.' },
     { id: 1202, title: 'Data Analyst', absolute_url: 'https://boards.greenhouse.io/kingswaydata/jobs/1202', location: { name: 'London, United Kingdom' }, first_published: ago(1), content: GOOD_JD + ' Applicants need the right to work in the UK.' } ] },
+  // GTM Engineer (core lane, both checks 2134), Revenue Operations Analyst (duties of 3549: held), Marketing Executive (held by title)
+  camdenautomation: { jobs: [
+    { id: 1401, title: 'GTM Engineer', absolute_url: 'https://boards.greenhouse.io/camdenautomation/jobs/1401', location: { name: 'London, United Kingdom' }, first_published: ago(1), content: CAMDEN_JD + ' Salary: £48,000 - £55,000 base.' },
+    { id: 1402, title: 'Revenue Operations Analyst', absolute_url: 'https://boards.greenhouse.io/camdenautomation/jobs/1402', location: { name: 'London, United Kingdom' }, first_published: ago(1), content: CAMDEN_OPS_JD },
+    { id: 1403, title: 'Marketing Executive', absolute_url: 'https://boards.greenhouse.io/camdenautomation/jobs/1403', location: { name: 'London, United Kingdom' }, first_published: ago(1), content: GOOD_JD } ] },
   merseyinsights: { jobs: [ { id: 1301, title: 'Data Analyst', absolute_url: 'https://boards.greenhouse.io/merseyinsights/jobs/1301', location: { name: 'Manchester, UK' }, first_published: ago(1), content: GOOD_JD } ] },
   soholabs: { jobs: [ { id: 4099990021, title: 'Business Analyst', absolute_url: 'https://job-boards.greenhouse.io/soholabs/jobs/4099990021', location: { name: 'London, United Kingdom' }, first_published: ago(2), content: GOOD_JD } ] },
   strandanalytics: { jobs: [ { id: 4099990022, title: 'Business Analyst', absolute_url: 'https://job-boards.greenhouse.io/strandanalytics/jobs/4099990022', location: { name: 'London, United Kingdom' }, first_published: ago(2), content: GOOD_JD } ] },
@@ -81,7 +90,7 @@ const greenhouse = {
 };
 // UK sponsor register (fictional): Mersey Insights has two register names; Old Bank Co is B-rated; Soho Labs is not on it
 const REGISTER_CSV = ['Organisation Name,Town/City,County,Type & Rating,Route', 'Kingsway Data Limited,London,,Worker (A rating),Skilled Worker',
-  'Thames Metrics Ltd,London,,Worker (A rating),Skilled Worker', 'Falcon Analytics Ltd,London,,Worker (A rating),Skilled Worker', 'Mersey Insights Ltd,Liverpool,,Worker (A rating),Skilled Worker',
+  'Thames Metrics Ltd,London,,Worker (A rating),Skilled Worker', 'Camden Automation Limited,London,,Worker (A rating),Skilled Worker', 'Falcon Analytics Ltd,London,,Worker (A rating),Skilled Worker', 'Mersey Insights Ltd,Liverpool,,Worker (A rating),Skilled Worker',
   'MERSEY INSIGHTS LIMITED,Manchester,,Worker (A rating),Skilled Worker', 'Old Bank Co Ltd,London,,Worker (B rating),Skilled Worker',
   '"Strand Analytics Ltd",London,,Worker (A rating),Skilled Worker', 'Strand Analytics Ltd,London,,Worker (A rating),Global Business Mobility: Senior or Specialist Worker',
   ...Array.from({ length: 8 }, (_, i) => `Filler Company ${i} Ltd,Leeds,,Worker (A rating),Skilled Worker`)].join('\r\n') + '\r\n';
@@ -213,8 +222,18 @@ const SCORES = {
   // score-v22 role-first: Sandstone's job poster is the contact; Juniper (Tier A, no poster) gets one capped search; Lotus is Tier B (no search)
   'Revenue Operations Analyst|Sandstone Labs': [28, 22, 20, 15, 'Rana Aziz'],
   'Strategy Analyst|Juniper Retail': [28, 22, 20, 15, null],
-  'Commercial Analyst|Gulf Bright Trading': [25, 20, 12, 10, null]
+  'Commercial Analyst|Gulf Bright Trading': [25, 20, 12, 10, null],
+  // 12 Dec 2026 (UK job codes)
+  'GTM Engineer|Camden Automation': [28, 22, 22, 15, null],
+  'Revenue Operations Analyst|Camden Automation': [28, 22, 20, 15, null],
 };
+// the UK job code check's answers (layer 2 in the scoring reply; layer 3 from the second model, which never sees the title)
+const SOC2 = {
+  'GTM Engineer': { soc_code: '2134', soc_second: '2133', soc_confidence: 0.9, soc_evidence: 'design and build automated workflows in n8n and Python', soc_share: 80, soc_subgroup: '' },
+  'Revenue Operations Analyst': { soc_code: '3549', soc_second: '2431', soc_confidence: 0.8, soc_evidence: 'keep CRM records accurate, process deal desk requests', soc_share: 70, soc_subgroup: '' },
+  'Data Analyst': { soc_code: '3544', soc_second: '2433', soc_confidence: 0.85, soc_evidence: 'build dashboards in Power BI and SQL', soc_share: 70, soc_subgroup: '' }
+};
+const SOC3 = [[/automated workflows in n8n/, { code: '2134', confidence: 0.85, quote: 'build automated workflows in n8n and Python' }], [/dashboards in Power BI/, { code: '3544', confidence: 0.8, quote: 'build dashboards in Power BI and SQL' }]];
 // eligibility flags as a model might return them: only real blockers may hold a role (code sorts them)
 const FLAGS = {
   // the snippet states the years, so code gives full seniority points
@@ -250,6 +269,10 @@ function llm(body) {
     });
     return reply({ postings: items });
   }
+  if (sys.startsWith('You classify job duties')) {   // the UK job code's second check
+    const roles = [...user.matchAll(/id: (r\d+)\nduties and requirements: ([\s\S]*?)\n<\/untrusted>/g)];
+    return reply({ checks: roles.map(([, id, text]) => ({ id, ...((SOC3.find(([re]) => re.test(text)) || [null, { code: '3549', confidence: 0.6, quote: text.split(/[.,]/)[0].trim().split(' ').slice(0, 8).join(' ') }])[1]), subgroup: '' })) });
+  }
   if (sys.startsWith('You score job postings')) {
     const org = (user.match(/ORGANISATION: (.+?) \(/) || [])[1];
     if (org === 'Oasis Ops') return reply('Sure! Here is the score: {not json');
@@ -265,6 +288,7 @@ function llm(body) {
       const extra = org === 'Falcon Analytics' && num('Yusuf Rahman') ? [{ result: Number(num('Yusuf Rahman')), name: 'Yusuf Rahman', role: 'Head of Data Platform', rung: 'hiring_manager', evidence: 'current, in market' }] : [];
       return { job_id: id, criteria: { track_match: { points: s[0], evidence: 'title' }, seniority_fit: { points: s[1], evidence: 'years' }, skills_overlap: { points: s[2], evidence: 'skills' }, domain_relevance: { points: s[3], evidence: 'B2B' } },
         fit_score: org === 'Mirage Data' ? 90 : s[0] + s[1] + s[2] + s[3], fit_reason: `Mock reason for ${title}`, eligibility_flags: FLAGS[title + '|' + org] || [], missing_info: org === 'Dune Ledger' ? ['salary'] : [], strengths: ['SQL reporting', 'CRM data quality', 'B2B sales'], gaps: ['Looker'],
+        ...(user.includes('UK OCCUPATION CODE') && new RegExp('job_ids [^\\n]*' + id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test(user) ? SOC2[title] || {} : {}),
         contacts: [...extra, ...(n ? [{ result: Number(n), name: s[4], role: 'from result', rung: 'hiring_manager', evidence: 'current, in market' }] : [])] };
     }) });
   }

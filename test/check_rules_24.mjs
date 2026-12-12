@@ -8,6 +8,7 @@ const NOW = Date.parse('2026-12-06T14:00:00Z');
 const one = j => ({ first: () => ({ json: j }), all: () => [{ json: j }] });
 const $now = { toFormat: () => '2026-12-06', toMillis: () => NOW, toISO: () => new Date(NOW).toISOString() };
 const C = new Function('$input', '$execution', '$now', '$', 'Date', read('config.js'))(one({ mode: 'live' }), { mode: 'production' }, $now, () => one({}), Date)[0].json;
+C.uk_job_code = { ...C.uk_job_code, enabled: false };   // these rows test the other pick rules; test/check_uk_job_code.mjs covers the UK job code check
 C.started_ms = NOW; C.today = '2026-12-06'; C.dry_run = false; C.write_enabled = true; C.inbox = { ...C.inbox, write: true };
 let fails = 0;
 const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAIL ') + msg); if (!cond) fails++; };
@@ -73,7 +74,7 @@ const fa = title => H.fitAdjust({ title, text: 'You have experience with SQL.', 
 const st = fa('Staff Data Analyst'), sr = fa('Senior Data Analyst'), plain = fa('Data Analyst'), staffing = fa('Staffing Analyst');
 ok(st.total === sr.total && st.total === C.fit_adjust.senior && /staff/i.test(st.note), 'item 5: "Staff Data Analyst" gets the same senior fit cut as "Senior" (' + st.total + ', ' + st.note + ')');
 ok(plain.total === 0 && staffing.total === 0, 'item 5: "Data Analyst" and "Staffing Analyst" get no senior cut');
-ok(/^score-v4[89]$/.test(C.prompt_versions.score), 'item 5: a scoring change: score-v48 (or later)');
+ok(/^score-v(4[89]|[5-9]\d)$/.test(C.prompt_versions.score), 'item 5: a scoring change: score-v48 (or later)');
 
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED');
 process.exit(fails ? 1 : 0);

@@ -33,11 +33,12 @@ Private values (your profile, target lists, the run-link token, your e-mail addr
 | `llm.score` | `['groq']` | LLM call 1: rubric scores + contact pick (rule-following, structured JSON) |
 | `llm.draft` | `['groq', 'gemini']` | LLM call 2: LinkedIn note + email (B5: Groq first; Gemini is the fallback) |
 | `llm.fallback_timeout_s` | `25` | the draft step's Gemini call gives up after this many seconds, with no retry (a hang costs under a minute) |
+| `llm.uk_check` | `['gemini']` | the UK job code's independent second check (another model than scoring; Gemini's daily allowance) |
 | `llm.discover` | `['groq']` | discovery only: one call a day that turns Google results into title / company / location |
 | `llm.temperature_score` | `0` | scoring: no randomness, so the same posting gets the same points |
 | `llm.seed_score` | `7` | fixed seed for scoring, sent to slots with seed: true (Groq honours it on a best-effort basis) |
 | `llm.score_desc_chars` | `6000` | characters of each description sent for scoring (responsibilities and requirements: usefulText) |
-| `prompt_versions` | `{ score: 'score-v49', outreach: 'outreach-v24' }` | bump when you edit a prompt or the scoring rules |
+| `prompt_versions` | `{ score: 'score-v51', outreach: 'outreach-v24' }` | bump when you edit a prompt or the scoring rules |
 | `calibration` | `{ learned_examples: [], version: '', max_examples: 8 }` |  |
 
 ### Caps (bounded daily batches, best candidates first)
@@ -203,8 +204,8 @@ Private values (your profile, target lists, the run-link token, your e-mail addr
 | Setting | Value | What it does |
 |---|---|---|
 | `open_check.li_fail_close_hours` | `48` | a LinkedIn-only row is closed after a second failed load at least this many hours after the first (or on closed wording) |
-| `open_check.max_linkedin` | `10` | LinkedIn job pages per run for this check (counted in the day's job_pages); the first 429 stops LinkedIn for the day |
-| `open_check.linkedin_max_group` | `1` | LinkedIn pages only for picks (0) and pick candidates (1); other rows are left to the planner's morning check |
+| `open_check.max_linkedin` | `5` | LinkedIn job pages per run for this check (counted in the day's job_pages); the first 429 stops LinkedIn for the day (11 Dec 2026: 5, was 10) |
+| `open_check.linkedin_max_group` | `0` | LinkedIn pages only for picks (0; candidates were 1); the planner's morning check reads every LinkedIn row |
 | `open_check.skip_li_after_block` | `true` | a day after LinkedIn blocked its first request, no LinkedIn job pages here (company pages only) |
 | `open_check.max_pages` | `12` | company or job-system pages per run (picks and pick candidates only) |
 | `open_check.fallback_pages` | `20` | once LinkedIn stops at a wall, up to this many more rows are checked on the company's own posting |
@@ -287,6 +288,24 @@ Private values (your profile, target lists, the run-link token, your e-mail addr
 | `product_manager_dream_only` | `{ words: ['product manager'], keep: ['associate product mana...` |  |
 | `admin_hold` | `{ words: ['administrator', 'admin', 'administrative', 'admin...` |  |
 | `uk_salary_check` | `{ new_entrant: 33400, general: 41700 }` |  |
+| `uk_job_code.enabled` | `false` | true: UK roles must look sponsorable for a new Skilled Worker applicant (see the comment above) |
+| `uk_job_code.new_entrant` | `false` | the candidate qualifies for new-entrant rates: a code's minimum is its new-entrant rate |
+| `uk_job_code.core_lane` | | first choice: automation and GTM engineering |
+| `uk_job_code.core_lane.codes` | `['2134', '2139', '2133']` | 2133 counts as core only from a core title |
+| `uk_job_code.tsl_lane` | `true` | Data Analyst 3544 and 3133 (Temporary Shortage List) |
+| `uk_job_code.tsl_daily_max` | `4` | at most 4 of the daily picks |
+| `uk_job_code.uk_finance_lane` | `true` | 2422: credit risk, credit and commercial finance analyst only |
+| `uk_job_code.uk_sales_lane` | `true` | Account Manager, Key Account Manager, Business Development Manager (3556) only |
+| `uk_job_code.sales_daily_max` | `2` | ranked last |
+| `uk_job_code.borderline_in_picks` | `0` | a Borderline role never counts in the daily picks |
+| `uk_job_code.borderline_list_max` | `3` | shown in today.md for your own call |
+| `uk_job_code.likely_min` | `0.7` | the duties check's lowest confidence for "Likely RQF 6" |
+| `uk_job_code.strict_min` | `0.8` | core or mixed titles, a 3556 role, or a title whose ONS index entry is RQF 3-5 |
+| `uk_job_code.share_min` | `50` | the share of the posting's duties that must belong to the code |
+| `uk_job_code.second_check` | `true` | the independent second check (another model) before a UK role can be a pick |
+| `uk_job_code.second_check_min_fit` | `80` | ... for roles that could be picks (fit at least this) |
+| `uk_job_code.pay_floor` | `33400` | the general new-entrant salary floor (GBP a year, basic pay only) |
+| `uk_job_code.salary_minimum_note` | `true` | the pay notes replace uk_salary_check's two lines for UK roles with a code |
 | `uk_pay.soc_by_track` | `{ GTM: '3549', BA: '2431', STRAT: '2431', PRODUCT: '2132', S...` | when no title rule matches |
 | `uk_pay.own_min_postings` | `10` | add the agent's own figure when at least this many postings back it |
 | `uk_pay.own_days` | `90` | ... from postings it collected in this many days (same track, UK) |
@@ -352,6 +371,7 @@ Private values (your profile, target lists, the run-link token, your e-mail addr
 | `discovery.recency` | `'qdr:m'` | Google results from the past month; the board's own posting date then decides freshness (freshness_days) |
 | `discovery.tech_tilt_words` | `['AI-native', 'SaaS', 'fintech', 'tech', 'AI', 'payments']` | AI-native first |
 | `discovery.cut_order` | `['Market Intelligence', 'Automation Specialist', 'GTM Analys...` | the new titles are cut first; Business Analyst last; GTM Engineer and Revenue Operations never |
+| `sources.alert_full_chars` | `600` | an alert email card with at least this much text gives the role its posting text |
 | `sources.max_postings` | `120` | roles passed on to Intake per run after every filter, newest first |
 | `sources.waiting_max` | `300` | roles kept in the waiting list (not scored today, or past max_postings); each comes back while within freshness_days |
 | `sources.alerts.folder_id` | `''` | your Outlook "Job Alerts" folder (private/configure_workflow.mjs fills it); the search covers every folder too |

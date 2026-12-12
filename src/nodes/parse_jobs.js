@@ -18,7 +18,8 @@ const add = (p, rawHtml) => {
   if (seen.has(k1) || (k2 && seen.has(k2))) return;
   seen.add(k1); if (k2) seen.add(k2);
   // one clean-up for every board's title, text and pay (entities, mojibake, odd spaces, dashes)
-  p.title = clean(fixText(p.title)); p.description = fixText(p.description || ''); p.location = clean(fixText(p.location)); p.salary = clean(fixText(p.salary || ''));
+  p.title = tidyTitle(clean(fixText(p.title)));   // "Vacancy: ..." loses its label
+  p.description = fixText(p.description || ''); p.location = clean(fixText(p.location)); p.salary = clean(fixText(p.salary || ''));
   p.named = postingContacts(p.description, rawHtml);
   if (typeof rawHtml === 'string' && rawHtml) { const st = htmlStats(rawHtml); if (st.hidden || st.comments || st.links || st.blank_links) p.html_stats = st; }   // posting text check
   postings.push(p);
@@ -167,8 +168,8 @@ $input.all().forEach((it, i) => {
 const careers_status = [];
 for (const r of reqs.map(x => x.json || {}).filter(r => r.kind === 'careers' && r.site)) {
   const get = careersGet(o => this.helpers.httpRequest(o));
-  const on = t => !!t && !!titleTrack(t, c.tracks, c.sector || '') && !excludedTitle(lc(t)) && !pmDreamHold(t, c.company);
-  const want = p => on(p.title || p.link_words) && marketInfo(p.location, p.remote).market !== 'Other' && (p.posted_ms == null || daysAgo(p.posted_ms) <= freshDaysOf(c) + 1);
+  const on = (t, m) => !!t && !!titleTrack(t, c.tracks, c.sector || '', m) && !excludedTitle(lc(t), m) && !pmDreamHold(t, c.company);   // m: 12 Dec 2026, the UK core lane
+  const want = p => on(p.title || p.link_words, marketInfo(p.location, p.remote).market) && marketInfo(p.location, p.remote).market !== 'Other' && (p.posted_ms == null || daysAgo(p.posted_ms) <= freshDaysOf(c) + 1);
   const res = await readCareers(r.site, get, { want });
   // still no date after the job page: the day the daily board check first saw it (never a baseline posting)
   const seenDay = (() => { try { return $('Board Check').first().json.pinpoint_seen || {}; } catch (e) { return {}; } })();

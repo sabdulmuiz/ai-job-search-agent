@@ -5,7 +5,7 @@
 const s = $input.first().json;
 const revive = new Set(s.revive_links || []);   // held while another role was active: fresh when first seen
 const fresh = p => p.pinned || revive.has(canonUrl(p.url)) || (p.posted_ms != null && daysAgo(p.posted_ms) <= freshDaysOf(s));   // the sweep's window for a sweep company
-const onTrack = p => p.pinned || !!titleTrack(p.title, s.tracks, s.sector) || (sdrTitle(p.title) && (s.tracks || []).includes('SALES'));
+const onTrack = p => p.pinned || !!titleTrack(p.title, s.tracks, s.sector, marketInfo(p.location, p.remote).market) || (sdrTitle(p.title) && (s.tracks || []).includes('SALES'));
 const inMarket = p => p.pinned || !clean(p.location) || !!marketOfLocation(p.location, p.remote);
 const want = s.postings.map((p, i) => ({ p, i }))
   .filter(({ p }) => p.detail_url && String(p.description || '').length < 400 && fresh(p) && onTrack(p) && inMarket(p))

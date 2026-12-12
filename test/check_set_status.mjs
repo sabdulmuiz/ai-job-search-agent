@@ -55,6 +55,16 @@ const plan = async (q, c = cfg) => { const S = await start({ date: '2026-12-06',
 let p = await plan({ ids: '1,2', status: 'Interview 1', note: 'call on Tuesday' });
 ok(String(p.cell('Pipeline', 'E2')) === 'Interview 1' && String(p.cell('Pipeline', 'F2')) === String(D) && /Old note\nInterview 1 2026-12-06 \(set by you: call on Tuesday\)$/.test(String(p.cell('Pipeline', 'H2'))), 'Interview 1: Status, an empty Interview Date filled, one Notes line');
 ok(String(p.cell('Pipeline', 'E3')) === 'Interview 1' && !p.cell('Pipeline', 'F3') && /Interview Date kept/.test(p.res[2]), 'a typed Interview Date is kept');
+// interview statuses write Next Action from the Interview Date the row held, or "date to confirm"
+ok(String(p.cell('Pipeline', 'G2')) === 'Interview 1: date to confirm' && String(p.cell('Pipeline', 'G3')) === 'Interview 1: 2026-11-29', 'Interview 1: Next Action "Interview 1: date to confirm" (no date before) or "Interview 1: <Interview Date>"');
+p = await plan({ ids: '3', status: 'Screening', force: '1' });
+ok(String(p.cell('Pipeline', 'G4')) === 'Screening: date to confirm' && /Next Action "Screening: date to confirm"/.test(p.res[3]), 'Screening replaces "APPLY TODAY (2): Apply with a tailored CV" with "Screening: date to confirm"');
+p = await plan({ ids: '4', status: 'Interview 2+' });
+ok(String(p.cell('Pipeline', 'G5')) === 'Interview 2+: date to confirm', 'Interview 2+ on a row with no Next Action');
+p = await plan({ ids: '1', status: 'Offer' });
+ok(String(p.cell('Pipeline', 'G2')) === 'Offer: date to confirm', 'Offer writes Next Action too');
+p = await plan({ ids: '1', status: 'Rejected' });
+ok(String(p.cell('Pipeline', 'G2')) === 'Rejected 2026-12-06', 'Rejected keeps its own Next Action ("Rejected <date>")');
 p = await plan({ ids: '3', status: 'Expired', note: 'posting gone' });
 ok(String(p.cell('Pipeline', 'G4')) === 'Apply with a tailored CV' && String(p.cell('Outreach', 'E2')) === 'Not sending (role Expired 2026-12-06)' && !p.cell('Outreach', 'E3') && !p.cell('Outreach', 'E4')
   && /pick mark removed; 1 unsent Outreach row/.test(p.res[3]), 'Expired: the mark removed, only unsent Outreach rows without a Not sending line get one');

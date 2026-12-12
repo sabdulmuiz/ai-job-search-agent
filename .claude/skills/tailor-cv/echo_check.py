@@ -149,6 +149,10 @@ def tool_forms(jd):
     for t in TOOLS:
         for m in re.finditer(r"(?<![A-Za-z0-9])" + re.escape(t) + r"(?![A-Za-z0-9])", jd, re.I):
             f = m.group(0)
+            # a spelling followed by a capitalised word is a proper name ("ExCel London", the venue), not the tool's form.
+            nxt = re.match(r"\s+([A-Z][a-z]+)", jd[m.end():])
+            if nxt and nxt.group(1).lower() not in TOOLS:
+                continue
             if special(f):
                 forms.setdefault(t, f)
                 break

@@ -45,10 +45,10 @@ const base = (p, tier, fit, m, missing, codeNote) => ({
   linkedin_name: s.linkedin_name, tools: toolsIn(p.title + ' ' + p.description),
   tier, fit_score: fit, fit_raw: m.fit_raw, fit_reason: clean(m.fit_reason) + codeNote, eligibility_flags: '', missing_info: missing.join('; '),
   contact_market: p.job_market, score_model: s.llm_model_used,
-  visa: visaOf(p.title + '. ' + p.description), ...((pf => ({ salary: pf.text, pay_note: [pf.note, lowPayWhy(p.title, pf.text, p.job_market), ukPayWarn(pf.text, p.job_market)].filter(Boolean).join(' ') }))(payFmt(p.salary || salaryOf(p.description), p.job_market, p.title + '. ' + String(p.description || '')))), location_note: p.location_note || '', flag_note: m.flag_note || '',
+  visa: visaOf(p.title + '. ' + p.description), ...((pf => ({ salary: pf.text, pay_note: [pf.note, lowPayWhy(p.title, pf.text, p.job_market), (p.uk ? '' : ukPayWarn(pf.text, p.job_market))].filter(Boolean).join(' ') }))(payFmt(p.salary || salaryOf(p.description), p.job_market, p.title + '. ' + String(p.description || '')))), location_note: p.location_note || '', flag_note: m.flag_note || '',
   track_note: m.track_note || '', seniority_note: m.seniority_note || '', agency: m.agency || '', text_note: p.text_note || '', apply_note: applyLinkNote(p.apply_url || p.url, s.domain), emp_note: empNote(p), location: p.location || '', strengths: sgList(m.strengths), gaps: sgList(m.gaps), sg_note: sgNote(sgList(m.strengths), sgList(m.gaps)),
   ...((ab => ({ apply_by: ab.date, apply_by_from: ab.from, apply_by_note: applyByNote(ab.date) }))(applyByOf(p, CFG.started_ms))),
-  lang_pref: (m.lang_pref || []).length ? 1 : 0, lang_note: langNote(m.lang_pref || []), reposted: p.reposted ? 1 : 0, repost_note: p.reposted ? 'Reposted on LinkedIn' : '', snippet_note: p.snippet_only ? "Scored from Google's snippet only: the score may be low, check the posting." : (p.source_note || '') });
+  lang_pref: (m.lang_pref || []).length ? 1 : 0, lang_note: langNote(m.lang_pref || []), reposted: p.reposted ? 1 : 0, repost_note: p.reposted ? 'Reposted on LinkedIn' : '', uk: p.uk || null, snippet_note: p.snippet_only ? "Scored from Google's snippet only: the score may be low, check the posting." : (p.source_note || '') });
 // eligibility flags: only nationality, a security clearance, a language you don't speak, no sponsorship where you need it, or more
 // years than max_years_required hold a role. Any other flag goes to Notes; years within the cap are met.
 const guessType = t => /clearance/i.test(t) ? 'clearance' : /national|citizen|passport/i.test(t) ? 'nationality' : /sponsor|right to work|work permit/i.test(t) ? 'sponsorship' : /\d\s*\+?\s*years?/i.test(t) ? 'years' : 'other';
@@ -98,7 +98,7 @@ for (const p of s.postings) {
   roles_scored++;
   // track and seniority decided in code; skills and domain are the model's points; code sums them
   const maxOf = key => (CFG.rubric.find(k => k.key === key) || {}).max || 0;
-  const trk = trackFromText(p.title, p.description, s.tracks, s.sector);
+  const trk = trackFromText(p.title, p.description, s.tracks, s.sector, marketInfo(p.location, p.remote).market);
   if (trk) p.track = trk.track;
   const sen = seniorityPoints(p.title, yearsAsked(m.eligibility_flags, p.description), maxOf('seniority_fit'));
   const pts = Object.fromEntries(CFG.rubric.map(k => [k.key, Number(m.criteria[k.key].points)]));
@@ -141,7 +141,7 @@ for (const p of s.postings) {
   const otherEmp = !agW ? otherEmployer(s.company, p.description) : '';
   if (otherEmp && tier === 'A') { tier = 'B'; model_note = [model_note, `Tier B at most: the posting's text names another employer (${otherEmp}), so ${s.company} looks like an agency or job board. Apply through ${otherEmp} if you can.`].filter(Boolean).join(' '); }
   else if (otherEmp) model_note = [model_note, `The posting's text names another employer (${otherEmp}): ${s.company} looks like an agency or job board.`].filter(Boolean).join(' ');
-  // placed with a client of the company (Tamarind Works's investment-bank BA): Tier B at most, with a note
+  // placed with a client of the company (Calder Point's investment-bank BA): Tier B at most, with a note
   const clientQ = !agW && !otherEmp ? clientPlacement(p.description, s.company) : '';
   if (clientQ && tier === 'A') { tier = 'B'; model_note = [model_note, `Tier B at most: the posting places you with a client of ${s.company} ("${clientQ}"), so the real employer is not named.`].filter(Boolean).join(' '); }
   else if (clientQ) model_note = [model_note, `The posting places you with a client of ${s.company} ("${clientQ}"): the real employer is not named.`].filter(Boolean).join(' ');
@@ -178,6 +178,14 @@ for (const p of s.postings) {
   if (yrRange && p.pinned) ownKept.push(ownKeptNote('range', yrRange));
   else if (yrRange) { holds.push(holdRow(s.company, p.title, 'eligibility', `${tier === 'Skip' ? 'Skip' : 'Tier ' + tier} (${label}): ${yearsRangeReason(yrRange)}. ${p.url}`, s.domain, p.url)); continue; }
   if (tier === 'Skip') { holds.push(holdRow(s.company, p.title, 'fit gate', `Skip: ${why}. ${clean(m.fit_reason)}${codeNote}`, s.domain, p.url)); continue; }
+  // a UK role's likely occupation code from the duties; RQF 3-5 and
+  // Borderline roles and base pay under the minimum are held (your own Job Links kept with the label); the second check (layer 3)
+  // runs next for roles that could be picks (UK Second Check?)
+  if (ukMarket(p.job_market)) {
+    const g = ukGate({ ...p, company: p.company || s.company, salary: p.salary || salaryOf(p.description) }, m, fit, null);
+    p.uk = g.uk;
+    if (g.hold) { holds.push({ ...holdRow(s.company, p.title, 'uk job code', `${g.hold} Tier ${tier}, fit ${fit}. ${p.url}`, s.domain, p.url), uk_fit: fit, uk: g.uk }); continue; }
+  }
   if (tier === 'A') tierA++; else tierB++;
   const prior = String(p.location_note || '');   // Filter Postings may have written the same line already
   const kindOf = x => /^Asks /.test(x) ? 'years' : /^Years asked/.test(x) ? 'range' : x;   // one years line; one line per language
@@ -285,4 +293,9 @@ const keepOnly = list => list.filter(r => !extra.some(x => x.job_link === r.job_
 // a role-first company with a Tier A role and no contact: one Google contact search next (RF Contact Search)
 const rf_need_search = !!s.role_first && (keepOnly(roles_out).some(r => r.tier === 'A' && !r.contact_name)
   || rfNeedsSecond({ roles_out: keepOnly(roles_out), candidates_out: keepOnly(candidates_out) }).length > 0);   // a poster-first role's team member
-return done({ scored: true, roles_scored, tier_a: tierA, tier_b: tierB, contact_found: contactFound, candidates_out: keepOnly(candidates_out), contact_needed: keepOnly(contact_needed), roles_out: keepOnly(roles_out), held_for_active: extra.length, rf_need_search });
+// UK roles waiting for the second check (layer 3, another model); none when Gemini's daily allowance is used
+const ukPending = keepOnly(roles_out).filter(r => r.uk && r.uk.label === 'pending');
+const ukCanCheck = ukPending.length > 0 && slotUsable('gemini') && (CFG.llm.uk_check || []).some(k => slotUsable(k));
+if (ukPending.length && !ukCanCheck) for (const r of [...roles_out, ...candidates_out, ...contact_needed]) if (r.uk && r.uk.label === 'pending')
+  r.uk = { ...r.uk, label: 'unchecked', why: 'second check not run: the second model\'s daily allowance is used', not_pick: true };
+return done({ uk_l3_needed: ukCanCheck, scored: true, roles_scored, tier_a: tierA, tier_b: tierB, contact_found: contactFound, candidates_out: keepOnly(candidates_out), contact_needed: keepOnly(contact_needed), roles_out: keepOnly(roles_out), held_for_active: extra.length, rf_need_search });

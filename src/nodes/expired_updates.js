@@ -65,6 +65,21 @@ for (const u of ($('Expired Rows').first().json.fit_updates || [])) {
     out.push({ json: { sheet, address: `${letter(cNo)}${row}`, values: [[v]], id: u.id } });
   }
 }
+// a re-scored UK row gets its five UK cells (agent columns) and the UK job code line in Notes, only
+// while it is Shortlisted with no Applied Date; a cell already holding the value is left alone
+for (const u of ($('Expired Rows').first().json.uk_updates || [])) {
+  const i = values.findIndex((r, k) => k > 0 && String(r[cId]) === String(u.id));
+  if (i < 0 || lc(clean(values[i][cSt])) !== 'shortlisted' || (cAp0 >= 0 && clean(values[i][cAp0]))) continue;
+  const row = row0 + i;
+  for (const [col, v] of Object.entries(u.cols || {})) { const c = ci(col); if (c < 0 || clean(values[i][c]) === clean(v)) continue; out.push({ json: { sheet, address: `${letter(c)}${row}`, values: [[v]], id: u.id } }); }
+  if (cNo >= 0 && u.note) {
+    const old = notesNow.has(i) ? notesNow.get(i) : String(values[i][cNo] == null ? '' : values[i][cNo]);
+    if (old.includes(u.note)) continue;
+    const v = clean(old) ? old + '\n' + u.note : u.note;
+    notesNow.set(i, v);
+    out.push({ json: { sheet, address: `${letter(cNo)}${row}`, values: [[v]], id: u.id } });
+  }
+}
 // daily picks. The mark is worked out again from the cell as it is now, so text you typed meanwhile is kept.
 // a candidate in the first `target` gets "PICK (n): <text>" (provisional) unless the fix task already gave it
 // APPLY TODAY; a row that dropped out loses a PICK mark; an APPLY TODAY mark is removed only when the row can no longer be

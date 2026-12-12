@@ -11,7 +11,8 @@
 // UK pay benchmark. One Notes line per UK role: the ONS figures for the role's SOC code (config uk_pay),
 // where the listed pay sits against them, and the agent's own figure from the postings it collected (>= own_min_postings).
 const UP = CFG.uk_pay || {};
-const ukSoc = (role, track) => { const t = lc(role); for (const [re, code] of UP.soc_rules || []) if (new RegExp('\\b(' + re + ')', 'i').test(t)) return code; return (UP.soc_by_track || {})[track] || ''; };
+// the role's own likely code (the UK job code check) when it has one; the title rules only for older rows
+const ukSoc = (role, track, code) => { if (code && /^\d{4}$/.test(String(code))) return String(code); const t = lc(role); for (const [re, code] of UP.soc_rules || []) if (new RegExp('\\b(' + re + ')', 'i').test(t)) return code; return (UP.soc_by_track || {})[track] || ''; };
 const ukAnnual = s => {   // a listed pay figure as a yearly GBP amount (the middle of a range), or null
   const t = String(s || '');
   if (!/£|\bGBP\b/i.test(t)) return null;
@@ -24,9 +25,9 @@ const ukAnnual = s => {   // a listed pay figure as a yearly GBP amount (the mid
 };
 const gbp = n => '£' + Math.round(n).toLocaleString('en-GB');
 const quart = a => { const s = [...a].sort((x, y) => x - y), q = p => { const i = (s.length - 1) * p, lo = Math.floor(i); return s[lo] + (s[Math.min(lo + 1, s.length - 1)] - s[lo]) * (i - lo); }; return [q(0.25), q(0.5), q(0.75)]; };
-const ukPayLine = (role, track, salary, history) => {
+const ukPayLine = (role, track, salary, history, socCode) => {
   if (UP.enabled === false || typeof UKPAY === 'undefined') return '';
-  const code = ukSoc(role, track), a = ((UKPAY.ashe || {}).codes || {})[code];
+  const code = ukSoc(role, track, socCode), a = ((UKPAY.ashe || {}).codes || {})[code];
   if (!a) return '';
   const year = String((UKPAY.ashe || {}).edition || '').slice(0, 4);
   let line = `UK pay for this kind of role (ONS ${year}, SOC ${code} ${a.title}): median ${gbp(a.median)}` + (a.p25 && a.p75 ? `, middle half ${gbp(a.p25)} to ${gbp(a.p75)}` : '');
@@ -46,6 +47,7 @@ const ukPayHist = (() => { const since = xlDate(CFG.today) - Number(UP.own_days 
 // the first link that shows a known system (a job board or a careers site with a reader); a LinkedIn or plain page gives none
 const linkPlatform = links => { for (const u of links) { if (!u || isLinkedInJob(u)) continue; const d = careersPlatform(u, ''); if (d && d.board && d.platform !== 'cornerstone') return d; } return null; };
 const safe = (name, fn) => { try { return fn($(name)); } catch (e) { return null; } };
+const UKOFF = (safe('Official Status', n => n.first().json) || {}).uk_official || { checked: '', alerts: [], changes: [] };   // 12 Dec 2026
 // Role Details Done passes Intake's companies on, with its "(role-first)" descriptions line
 const intake = safe('Role Details Done', n => n.first().json._intake) || safe('Intake', n => n.first().json._intake) || { stats: {}, holds: [], targets_new: [] };
 const companies = safe('Collect Company Results', n => n.first().json.results) || [];
@@ -133,7 +135,8 @@ for (const r of roles) {
   const ct = (d && d.contact) || (nd && nd.contact) || (hx && { name: hx.contact_name, role: hx.contact_role, linkedin_url: hx.linkedin_url, email: hx.email, email_status: hx.email_status })
     || (r.contact_name ? { name: r.contact_name, role: r.contact_role, linkedin_url: r.linkedin_url, email: '', email_status: '' } : null);
   const notes = [r.location_note, r.repost_note, r.snippet_note, r.seniority_note, r.lang_note, r.track_note, r.flag_note, r.pay_note, r.text_note, r.apply_note, r.apply_by_note, r.emp_note, massNote.get(r.job_link), r.sg_note].filter(Boolean);
-  if (r.market === 'UK') { const l = ukPayLine(r.role, r.track, r.salary, ukPayHist); if (l) notes.push(l); const pay = ukAnnual(r.salary); if (pay) ukPayHist.push({ track: r.track, pay }); }   // item 18
+  if (r.uk) notes.unshift(ukNotesLine(r.uk, UKOFF.checked));   // the UK job code line first
+  if (r.market === 'UK') { const l = ukPayLine(r.role, r.track, r.salary, ukPayHist, r.uk && r.uk.code); if (l) notes.push(l); const pay = ukAnnual(r.salary); if (pay) ukPayHist.push({ track: r.track, pay }); }   // item 18
   // same-company sweep (the user, 3 Dec 22:33)
   if (r.sweep) notes.unshift(`Same-company sweep: found via ${coName(r.sweep.via_company || r.company)} (${r.sweep.via_id}).`
     + (r.sweep.n > 1 ? (r.sweep.best ? ` Best of ${r.sweep.n} roles at this company this run (fit ${r.fit_score}).` : ` ${r.sweep.n} roles at this company this run; best: ${r.sweep.best_role} (fit ${r.sweep.best_fit}).`) : ''));
@@ -158,7 +161,8 @@ for (const r of roles) {
     'Fit Score': r.fit_score, 'Fit Reason': r.fit_reason, 'Missing Info': r.missing_info || 'none', 'Apply Link': r.apply_url || r.job_link, 'Apply By': r.apply_by ? xlDate(r.apply_by) : '',
     'Job ID': r.job_id, 'Date Source': r.date_source, 'Found Via': r.found_via, 'Run ID': CFG.run_id,
     'Agent Version': `${CFG.prompt_version}; score: ${r.score_model}${d && d.draft_model ? '; draft: ' + d.draft_model : ''}`,
-    'LinkedIn Job Link': F.pipe_li, 'Found By': foundByOf(r), 'LinkedIn URL': r.li_link || (/linkedin\.com\/jobs\/view/i.test(r.job_link || '') ? r.job_link : '')
+    'LinkedIn Job Link': F.pipe_li, 'Found By': foundByOf(r), 'LinkedIn URL': r.li_link || (/linkedin\.com\/jobs\/view/i.test(r.job_link || '') ? r.job_link : ''),
+    ...ukColumns(r.uk)   // UK Job Code, UK Skill Level, UK Lane, UK Min Base Pay, UK Code Check
   });
 }
 
@@ -557,7 +561,7 @@ const li_links = (safe('Sources Done', n => n.first().json.li_links) || []);
 // Next Action; ranks 1 to picks get a "Pack:" line in Notes. New rows carry it in their own cells; rows already there are
 // written cell by cell (Expired Updates, only while Status is still what this run read). picks_file is for the pack task.
 const DP = CFG.daily_picks || {};
-let picks = [], pick_updates = [], picks_file = null, fit_updates = [], pick_stats = null;
+let picks = [], pick_updates = [], picks_file = null, fit_updates = [], uk_updates = [], pick_stats = null;
 const pick_next = new Map();   // each existing row's Next Action after this run's marks, for shortlisted.json
 if (DP.enabled && !backlogRun()) {   // the evening backlog run makes no picks
   const dayOf = v => { const ms = toMs(v); return Number.isFinite(ms) ? Math.floor((ms - XL_EPOCH) / 86400000) : 0; };
@@ -582,6 +586,7 @@ if (DP.enabled && !backlogRun()) {   // the evening backlog run makes no picks
   const rowOf = (r, isNew) => ({ id: cellOf(r, 'ID') || r.ID, company: cellOf(r, 'Company'), role: cellOf(r, 'Role'), track: cellOf(r, 'Track'),
     market: cellOf(r, 'Market'), tier: cellOf(r, 'Tier'), fit: Number(cellOf(r, 'Fit Score')), posted: dayOf(cellOf(r, 'Posted Date')),
     added: dayOf(cellOf(r, 'Date Added')), apply_by: dayOf(cellOf(r, 'Apply By')), status: cellOf(r, 'Status'), applied: cellOf(r, 'Applied Date'), salary: cellOf(r, 'Salary (as listed)'),
+    uk_level: cellOf(r, 'UK Skill Level'), uk_lane: cellOf(r, 'UK Lane'), uk_code: String(cellOf(r, 'UK Job Code') || ''), uk_check: cellOf(r, 'UK Code Check'),   // 12 Dec 2026
     next: isNew ? String(r['Next Action'] || '') : String(r['Next Action'] == null ? cellOf(r, 'Next Action') : r['Next Action']),
     notes: isNew ? String(r.Notes || '') : String(r.Notes == null ? cellOf(r, 'Notes') : r.Notes),
     board_unread: pickUnread.some(u => String(u.id) === String(cellOf(r, 'ID') || r.ID)),
@@ -603,7 +608,10 @@ if (DP.enabled && !backlogRun()) {   // the evening backlog run makes no picks
   };
   // a row scored again from its posting is ranked on its new fit and tier, and they are written to its cells (fit_updates)
   const rsFit = id => { const x = RS.get(String(id)); return x && x.stage === 'scoring' && x.fit !== '' && x.fit != null && Number.isFinite(Number(x.fit)) ? x : null; };
-  const withRs = o => { const x = rsFit(o.id); return x && !fitSetByMe(o.notes) ? { ...o, fit: Number(x.fit), tier: x.tier || o.tier } : o; };
+  const ukOver = (o, x) => { if (!x || !x.uk || !x.uk.label) return o; const c = ukColumns(x.uk);   // the re-score's UK job code check
+    return { ...o, uk_level: c['UK Skill Level'], uk_lane: c['UK Lane'], uk_code: c['UK Job Code'], uk_check: c['UK Code Check'] }; };
+  const withRs = o => { const x = rsFit(o.id); return ukOver(x && !fitSetByMe(o.notes) ? { ...o, fit: Number(x.fit), tier: x.tier || o.tier } : o, RS.get(String(o.id))); };
+  for (const x of RS.values()) if (x.uk && x.uk.label && !gone.has(String(x.id))) uk_updates.push({ id: String(x.id), cols: ukColumns(x.uk), note: ukNotesLine(x.uk, UKOFF.checked) });
   for (const r of pipeRead) {
     const id = String(cellOf(r, 'ID')), x = rsFit(id);
     if (!x || gone.has(id) || fitSetByMe(cellOf(r, 'Notes'))) continue;   // "Fit set by me": never changed
@@ -615,6 +623,35 @@ if (DP.enabled && !backlogRun()) {   // the evening backlog run makes no picks
   const all = [...pipeRead.filter(r => !gone.has(String(cellOf(r, 'ID')))).map(r => withRs({ ...rowOf(r, false), has_text: textOf(r, false) })), ...pipeline_rows.map(r => ({ ...rowOf(r, true), has_text: textOf(r, true) }))];
   const res = dailyPicks(all, xlDate(CFG.today), firstRunToday(readRows('Read Runs'), xlDate(CFG.today)));   // the morning run renumbers old marks
   const noText = all.filter(r => r.has_text === false && pickWhy(r, xlDate(CFG.today), DP.fill_min_fit) === 'no job text');
+  // every open Shortlisted row whose text the agent does not have goes to text_queue.json (Picks File) for
+  // the browser reader and the fix task; a UK one with no label yet is labelled "not checked yet (posting text pending)"
+  const TQ = DP.text_queue || {};
+  const text_queue = TQ.enabled === false ? [] : all.filter(r => lc(clean(r.status)) === 'shortlisted' && !clean(r.applied) && r.has_text === false)
+    .map(r => textQueueEntry({ ...r, job_link: cellOf(r.src, 'Job Link'), apply_link: cellOf(r.src, 'Apply Link'), linkedin_link: cellOf(r.src, 'LinkedIn URL') }, xlDate(CFG.today)));
+  // job-board roles that wait with no text (Glassdoor, Indeed alert roles) join the queue after the
+  // Shortlisted rows, at most source_max, in your markets; the reader saves the text under their srcQueueKey and the next run scores them
+  if (TQ.enabled !== false && Number(TQ.source_max || 0) > 0) {
+    const it = safe('Role Details Done', n => (n.first().json || {})._intake) || {}, sd = safe('Sources Done', n => n.first().json) || {};
+    const pool = [...(((it.role_first || {}).waiting) || []), ...(sd.overflow || [])], seenQ = new Set();
+    for (const w of pool) {
+      if (text_queue.filter(q => q.source).length >= Number(TQ.source_max)) break;
+      if (!w || String(w.description || '').length >= 300 && !w.alert_only) continue;
+      const link = [w.link, w.li_link].find(u => srcQueueKey(u)) || '', key = srcQueueKey(link);
+      if (!key || seenQ.has(key) || !w.market || w.market === 'Other' || !inFocus(w.market)) continue;
+      seenQ.add(key);
+      const since = Date.parse((w.waiting_since || CFG.today) + 'T00:00:00Z');
+      text_queue.push({ id: key, company: coName(w.company), role: w.title, market: w.market, fit: '', added: w.waiting_since || CFG.today,
+        age_days: Number.isFinite(since) ? Math.round((Date.parse(CFG.today + 'T00:00:00Z') - since) / 864e5) : null, link, linkedin: '', reader: 'browser',
+        uk: ukMarket(w.market), source: w.found_by || hostOf(link) });
+    }
+  }
+  for (const q of text_queue) {
+    if (q.source) continue;
+    const r = all.find(x => String(x.id) === q.id);
+    if (!q.uk || !r || clean(r.uk_level) || ukTextPending(r.uk_check)) continue;
+    if (r.is_new) { const nr = pipeline_rows.find(x => String(x.ID) === q.id); if (nr) { Object.assign(nr, ukPendingCols()); nr.Notes = clean(nr.Notes) ? nr.Notes + '\n' + UK_PENDING_NOTE : UK_PENDING_NOTE; } }
+    else uk_updates.push({ id: q.id, cols: ukPendingCols(), note: UK_PENDING_NOTE });
+  }
   const rsList = [...RS.values()], rsOk = rsList.filter(x => x.ok), rsBad = rsList.filter(x => !x.ok);
   const rsLine = rsList.length ? ` Re-scored from the posting: ${rsList.length} (${rsOk.length} passed${rsOk.length ? ': ' + rsOk.map(x => `${x.company} ID ${x.id} fit ${x.fit}`).join(', ') : ''}; `
     + `${rsBad.filter(x => x.stage === 'fetch').length} not fetched, ${rsBad.filter(x => x.stage === 'text check').length} held by a text check, ${rsBad.filter(x => x.stage === 'scoring').length} below the pick rules`
@@ -622,7 +659,9 @@ if (DP.enabled && !backlogRun()) {   // the evening backlog run makes no picks
   if (noText.length || rsList.length) holds.push(holdRow('(daily picks)', '', 'daily picks', (noText.length ? `Not marked APPLY TODAY (no job text, or the re-score failed; skipped today): `
     + noText.slice(0, 15).map(r => `${r.company} (ID ${r.id}, fit ${r.fit})`).join('; ') + (noText.length > 15 ? ' ...' : '') + '. The next rows took their places; check these yourself if they interest you.' : 'Every pick had its job text.') + rsLine, ''));
   // candidates' texts are kept too (pick_texts.json), so a row can become a pick on a later day
-  const cand_texts = pipeline_rows.filter(r => String(r.Tier) === String(DP.tier || 'A') && Number(r['Fit Score']) >= Number(DP.fill_min_fit || DP.min_fit || 85))
+  // keep_all_texts: every new Shortlisted row's text, whatever its tier
+  const cand_texts = pipeline_rows.filter(r => DP.keep_all_texts ? lc(clean(r.Status)) === 'shortlisted'
+    : String(r.Tier) === String(DP.tier || 'A') && Number(r['Fit Score']) >= Number(DP.fill_min_fit || DP.min_fit || 85))
     .map(r => ({ id: r.ID, job_link: r['Job Link'], company: r.Company, role: r.Role, jd: String((roles.find(x => x.job_link === r['Job Link']) || {}).jd_text || '').slice(0, Number(DP.jd_chars || 20000)) }))
     .filter(x => x.jd.length >= minC);
   for (const x of rsList) cand_texts.push({ id: x.id, job_link: x.link, company: x.company, role: x.role, jd: x.ok ? String(x.jd || '') : '',
@@ -653,6 +692,7 @@ if (DP.enabled && !backlogRun()) {   // the evening backlog run makes no picks
       apply_by: p.apply_by ? xlToIso(p.apply_by) : '', closing_soon: !!closingSoon(p),   // today.md
       apply_check: applyLinkWhy(cellOf(r, 'Apply Link') || link, domOfCo.get(normName(p.company)) || ''),   // today.md says "check the apply link: <reason>"
       salary: cellOf(r, 'Salary (as listed)'), sponsor: p.sponsor, pack: p.pack || '', pack_new: !!p.pack_new,
+      ...ukJson(p.uk_code ? { 'UK Job Code': p.uk_code, 'UK Skill Level': p.uk_level, 'UK Lane': p.uk_lane, 'UK Min Base Pay': cellOf(r, 'UK Min Base Pay'), 'UK Code Check': p.uk_check } : r),   // 12 Dec 2026
       contact: o ? { name: cellOf(o, 'Name'), role: cellOf(o, 'Their Role'), linkedin: cellOf(o, 'LinkedIn Profile'), email: cellOf(o, 'Email'),
         note_ready: !!cellOf(o, 'LinkedIn Note (draft)'), email_ready: !!cellOf(o, 'Email / InMail (draft)'),
         note: String(cellOf(o, 'LinkedIn Note (draft)') || ''), date_sent: cellOf(o, 'Date Sent') ? 'yes' : '' } : null,   // notes.md for Prompt 2
@@ -661,7 +701,12 @@ if (DP.enabled && !backlogRun()) {   // the evening backlog run makes no picks
       jd: String(role.jd_text || role.description || (RS.get(String(p.id)) || {}).jd || '').slice(0, Number(DP.jd_chars || 20000)) };   // Picks File fills carried-over picks from pick_texts.json
   });
   picks_file = { date: CFG.today, run_id: CFG.run_id, mode: CFG.mode || '', market_focus: runFocus() || 'All markets', target: res.target, candidates_wanted: res.need,
-    tailor_top_n: Number(DP.tailor_top_n || 10), company_limit_blocked: pick_stats.blocked, picks, skipped_no_text: noText.map(r => ({ id: r.id, company: r.company, role: r.role, fit: r.fit })), cand_texts };
+    // today's best Borderline roles (not counted in the picks) for today.md's question, and the UK holds by kind
+    uk_borderline: allHolds.filter(h => h.stage === 'uk job code' && /^UK: borderline/.test(h.reason || '')).sort((a, b) => (Number(b.uk_fit) || 0) - (Number(a.uk_fit) || 0))
+      .slice(0, Number((CFG.uk_job_code || {}).borderline_list_max ?? 3)).map(h => ({ company: coName(h.company), role: h.role, fit: h.uk_fit, job_link: h.job_link, codes: (h.uk || {}).codes || [], why: (h.uk || {}).why || '',
+        question: 'which occupation code would you use for this role?' })),
+    uk_held: Object.entries(allHolds.filter(h => h.stage === 'uk job code').reduce((a, h) => { const k = /^UK: borderline/.test(h.reason) ? 'borderline' : /medium-skilled/.test(h.reason) ? 'rqf3_5' : 'pay'; a[k] = (a[k] || 0) + 1; return a; }, {})).map(([kind, n]) => ({ kind, n })),
+    tailor_top_n: Number(DP.tailor_top_n || 10), company_limit_blocked: pick_stats.blocked, picks, skipped_no_text: noText.map(r => ({ id: r.id, company: r.company, role: r.role, fit: r.fit })), cand_texts, text_queue };
 }
 // Runs columns for Market focus (B3), the candidate list (C8), the budget guard (C1), the backlog (E) and stopped runs (A1)
 run.mode = backlogRun() ? 'backlog' : run.mode;
@@ -678,4 +723,4 @@ run.note = [CFG.power === 'battery' ? 'started on battery' : '', runFocus() ? ru
 // every Shortlisted row after this run (new rows included, rows it closes left out)
 const shortlisted = shortlistedRows([...readRows('Read Pipeline'), ...pipeline_rows], new Set(expired.map(e => String(e.id))), pick_next);
 const pipeline_all = pipelineRows([...readRows('Read Pipeline'), ...pipeline_rows], Object.fromEntries(expired.map(e => [String(e.id), 'Expired'])));   // 3 Dec eve: pipeline.json
-return [{ json: { write: CFG.write_enabled, strengths_gaps, pick_stats, shortlisted, pipeline_all, out_follow: F.out_follow, alumni_searches: CFG.write_enabled ? alumni_searches : [], expired, posting_closed, li_links, pick_updates, fit_updates, picks, picks_file, followups, pipeline_rows, outreach_rows, targets_update, targets_new, hold_rows: holds, holds_update: CFG.write_enabled ? holds_update : [], run_row: run, runs_backfill } }];
+return [{ json: { write: CFG.write_enabled, uk_official: UKOFF, strengths_gaps, pick_stats, shortlisted, pipeline_all, out_follow: F.out_follow, alumni_searches: CFG.write_enabled ? alumni_searches : [], expired, posting_closed, li_links, pick_updates, fit_updates, uk_updates, picks, picks_file, followups, pipeline_rows, outreach_rows, targets_update, targets_new, hold_rows: holds, holds_update: CFG.write_enabled ? holds_update : [], run_row: run, runs_backfill } }];

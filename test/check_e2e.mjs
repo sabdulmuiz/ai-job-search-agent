@@ -50,14 +50,14 @@ const reasons = (c, stage) => holds.filter(h => h.company === c && h.stage === s
 const llmRuns = Object.keys(runs).filter(k => /^LLM: /.test(k)).reduce((a, k) => a + runs[k].length, 0);
 
 // --- the workbook: rows fit the tables
-ok(pipe.length === 14, `14 Pipeline rows (3 from the role-first path), one per role that passed (${pipe.map(r => r.Company).join(', ')})`);
+ok(pipe.length === 15, `15 Pipeline rows (3 from the role-first path), one per role that passed (${pipe.map(r => r.Company).join(', ')})`);
 ok(sameCols(pipe, 'pipeline') && sameCols(outreach, 'outreach') && sameCols(added, 'targets') && sameCols(out('Add to Holds'), 'holds'), 'Pipeline, Outreach, new Target Companies and Holds rows have exactly their tables\' columns');
 ok(upd.every(r => cols('targets').every(c => c in r)), 'Target Companies updates are full rows (no column left out)');
 const isLink = v => /^https?:\/\/\S+$/.test(v);
 ok(pipe.every(r => isLink(r['Job Link']) && isLink(r['Apply Link'])) && outreach.every(r => isLink(r['LinkedIn Profile'])),
   'Job Link, Apply Link and LinkedIn Profile are plain URLs (no formula Excel could copy into other rows)');
 ok(!added.concat(upd).some(r => Object.values(r).some(v => /^=/.test(String(v)))), 'no formulas in Target Companies');
-ok(pipe.map(r => r.ID).join() === '10,11,12,13,14,15,16,17,18,19,20,21,22,23', 'IDs continue from the highest Pipeline ID (9)');
+ok(pipe.map(r => r.ID).join() === '10,11,12,13,14,15,16,17,18,19,20,21,22,23,24', 'IDs continue from the highest Pipeline ID (9)');
 ok(pipe.every(r => r.Status === 'Shortlisted' && todayOk(r['Date Added']) && r['Follow-up Due'] === schema.pipeline.calculated['Follow-up Due'] && r['Days Since Applied'] === schema.pipeline.calculated['Days Since Applied']),
   'Shortlisted, Date Added as an Excel date, formula columns get the table formulas');
 ok(pipe.every(r => r['Applied Date'] === '' && r['Outreach Date'] === '' && r['Interview Date'] === ''), 'your dates (applied, outreach, interview) are left empty');
@@ -84,7 +84,7 @@ ok(/Deferred Co/.test(reason('(batch)', 'intake')), 'daily cap: the overdue re-c
 ok(run.suppressed_companies === 2 && run.duplicates === 1 && run.skipped_recent === 1 && run.skipped_parked === 1, 'Suppression + Rejected company skipped, duplicate merged, Parked row skipped; Gate Co (researched 2 days ago, no new role) waits');
 // daily board check: Fresh Co was researched 2 days ago, but its board has a new matching role
 const bcheck = (allOut('Board Check')[0] || {});
-ok((bcheck.hot || []).some(h => h.companies.includes('Fresh Co')) && !(bcheck.hot || []).some(h => h.companies.includes('Recent Co')) && bcheck.boards_checked === 11, 'board check (Pinpoint and SmartRecruiters included): a new matching role on Fresh Co\'s board (Recent Co\'s 9-day-old role is not new)');
+ok((bcheck.hot || []).some(h => h.companies.includes('Fresh Co')) && !(bcheck.hot || []).some(h => h.companies.includes('Recent Co')) && bcheck.boards_checked === 12, 'board check (Pinpoint and SmartRecruiters included): a new matching role on Fresh Co\'s board (Recent Co\'s 9-day-old role is not new)');
 ok(((bcheck.hot || []).find(h => h.companies.includes('Fresh Co')) || {}).roles.map(r => r.title).join('|') === 'Business Analyst'
   && (bcheck.skipped || []).some(x => /^Recent Co \(active role, Pipeline ID 5\)/.test(x)) && /left alone: .*Recent Co \(active role/.test(hold('(board check)', 'intake').reason || ''),
   'B4: German-speaker and AMER titles do not count as new roles; Recent Co (active role ID 5) is left alone and the summary says so');
@@ -288,7 +288,7 @@ ok(/language: Arabic required \("Fluent Arabic is required for this role"\)/.tes
 // --- model slots and fallback
 ok(/parse failed \(groq/.test(reason('Oasis Ops', 'scoring')) && !/gemini/.test(reason('Oasis Ops', 'scoring')), 'invalid JSON from Groq: held as parse failed; Gemini is not used for scoring (C3)');
 ok(/score: openai\/gpt-oss-120b \(groq\).*draft: gemini/.test(by('Mirage Data')['Agent Version']), 'Groq 429 retried on Groq and scored; Groq bad draft -> Gemini drafted (C3: Gemini for drafts only); Agent Version shows both');
-ok(/^score-v49\/outreach-v2[3-9]; score: openai\/gpt-oss-120b \(groq\); draft: openai\/gpt-oss-120b \(groq\)/.test(by('Falcon Analytics')['Agent Version']), 'default (B5): Groq scores and drafts, Gemini is the fallback; prompt versions recorded');
+ok(/^score-v51\/outreach-v2[3-9]; score: openai\/gpt-oss-120b \(groq\); draft: openai\/gpt-oss-120b \(groq\)/.test(by('Falcon Analytics')['Agent Version']), 'default (B5): Groq scores and drafts, Gemini is the fallback; prompt versions recorded');
 ok(run.llm_calls === llmRuns && run.llm_fallbacks === 1, `LLM calls counted (${run.llm_calls}, ${run.llm_fallbacks} fallbacks)`);
 // --- your Job Links and the Pipeline check
 ok(run.job_links_in === 8 && run.job_links_already_handled === 1, `Job Links: ${run.job_links_in} in, ${run.job_links_already_handled} already in Pipeline`);
@@ -359,6 +359,20 @@ if (mode === 'live') {
   ok(outreach.length === 7, `7 Outreach rows (2 from the role-first path) (${outreach.map(r => r.Name).join(', ')})`);
   ok(run.mode === 'dry_run' && /dry/.test(run.run_id), 'dry run mode recorded');
 }
+// --- UK job code check (12 Dec 2026): fictional Camden Automation (GTM Engineer: both checks 2134; Revenue Operations Analyst:
+// duties of 3549; Marketing Executive: held by title)
+if (mode !== 'empty' && pipe.some(r => r.Company === 'Camden Automation' || holds.some(h => h.company === 'Camden Automation'))) {
+  const gtm = pipe.find(r => r.Company === 'Camden Automation' && r.Role === 'GTM Engineer') || {};
+  ok(gtm['UK Skill Level'] === 'Likely RQF 6' && gtm['UK Lane'] === 'Core' && /^2134/.test(gtm['UK Job Code'] || '') && Number(gtm['UK Min Base Pay']) >= 33400 && /^two checks [\d-]+: 2134 \/ 2134/.test(gtm['UK Code Check'] || ''),
+    'UK job code: a GTM Engineer whose two checks agree is Likely RQF 6, core lane, with its minimum base pay');
+  ok(/UK job code \(likely\): 2134 [^,]+, RQF 6\+\. Likely RQF 6: two checks agree \('design and build automated workflows in n8n and Python'\)/.test(gtm.Notes || '') && !/Salary below the Skilled Worker/.test(gtm.Notes || ''),
+    'UK job code: the Notes line quotes the duty; the old UK salary line is gone');
+  const all = holds.filter(h => h.company === 'Camden Automation').map(h => h.reason).join(' || ');
+  ok(/UK: likely a medium-skilled occupation \(SOC 3549 [^,]+, RQF 3-5\)/.test(all) && !pipe.some(r => r.Company === 'Camden Automation' && r.Role === 'Revenue Operations Analyst'),
+    'UK job code: duties of 3549 are held as likely medium-skilled');
+  ok(!pipe.some(r => r.Company === 'Camden Automation' && r.Role === 'Marketing Executive'), 'UK job code: a marketing executive title never reaches Pipeline');
+  ok(pipe.filter(r => r.Market !== 'UK').every(r => !r['UK Skill Level'] && !r['UK Job Code']), 'UK job code: other markets\' rows leave the five columns empty');
+} else if (mode !== 'empty') ok(false, 'UK job code: Camden Automation was not researched in the test run');
 // --- UK sponsor check
 { const fp = JSON.stringify(allOut('Filter Postings'));
   const spSum = reason('(sponsor check)', 'sponsor');
@@ -403,16 +417,23 @@ if (mode !== 'empty') {
     'one (sources) Holds line: counts, Apify month, JSearch month (from RapidAPI), LinkedIn stopped at the sign-in wall, Indeed blocked');
   ok(run.jsearch_month === 50 && run.apify_usd_month !== '' && run.li_pages >= 2, 'Runs row: JSearch and Apify month, LinkedIn page loads');
   const st = JSON.parse(fs.readFileSync(os.homedir() + '/.n8n-files/job-agent-test/sources_state.json', 'utf8'));
-  ok(st.li && /sign-in/.test(st.li.stopped) && st.jsearch.count === 50 && (mode === 'live' ? Object.keys(st.emails || {}).length === 3 : !Object.keys(st.emails || {}).length),
-    mode === 'live' ? 'sources_state.json saved: LinkedIn stopped for the day, JSearch count, the 3 emails used' : 'dry run: counters saved, emails not marked as used');
+  ok(st.li && /sign-in/.test(st.li.stopped) && st.jsearch.count === 50 && (mode === 'live' ? Object.keys(st.emails || {}).length === 4 : !Object.keys(st.emails || {}).length),
+    mode === 'live' ? 'sources_state.json saved: LinkedIn stopped for the day, JSearch count, the 4 emails used (Glassdoor included)' : 'dry run: counters saved, emails not marked as used');
   const lot = (out('Add to Pipeline').find(r => r.Company === 'Lotus Trading') || null);
   ok(!lot || /Details from alert email/.test(lot.Notes), 'a role only the alert email describes says so in Notes');
+}
+// ---- 12 Dec 2026 (fix b): Glassdoor alerts, one line per alert sender ----
+{
+  const sdx = out('Sources Done')[0] || {}, gw = (sdx.discovered || []).find(d => d.company === 'Glasswing Analytics');
+  ok(gw && gw.link === 'https://www.glassdoor.co.uk/job-listing/j?jl=1010999000001' && /Glassdoor alert/.test(gw.found_by) && gw.title === 'GTM Engineer',
+    'Glassdoor alert: the card gives company, title and a clean job-listing link (no user ID or token)');
+  ok(/Alert emails by sender: LinkedIn 1 email, 3 roles;[^.]*Glassdoor 1 email, 1 roles\./.test(JSON.stringify(sdx.holds || [])), 'the (sources) line gives each alert sender\'s emails read and roles listed');
 }
 // ---- score-v22: role-first path for source roles ----
 if (mode !== 'empty') {
   const rfi = ((out('Role Details Done')[0] || {})._intake) || {};
   const rf = rfi.stats && rfi.stats.role_first || {};
-  ok(rf.chosen === 4 && rf.waiting === 1 && rf.no_text === 1 && /Role-first: 5 roles from the job sources/.test(JSON.stringify(holds))
+  ok(rf.chosen === 4 && rf.waiting === 1 && rf.no_text === 1 && /Role-first: 6 roles from the job sources/.test(JSON.stringify(holds))
     && !holds.some(h => h.company === 'Lotus Trading' && h.stage === 'not scored') && !pipe.some(r => r.Company === 'Lotus Trading')
     && (mode !== 'live' || out('Holds Updates').some(u => u.address === 'A5:H5' && /no job description yet.*waiting since \d{4}-\d{2}-\d{2}/.test(u.values[0][4]))),
     `role-first: ${rf.chosen} source roles chosen for scoring (max 15); Lotus (only its alert card, page blocked, no LinkedIn link) waits as "no job description yet", not scored`);

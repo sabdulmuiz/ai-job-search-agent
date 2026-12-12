@@ -162,7 +162,7 @@ const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAIL ') + msg); if (!
   ok(st.length === 3 && st[1] === 'CRM data quality' && gp.length === 2 && gp[1].length === 80, 'at most 3 each, a few words each (cut at 80 characters), empty ones dropped');
   ok(H.sgNote(st, ['Looker']) === 'Strengths: SQL reporting; CRM data quality; B2B sales. Gaps: Looker.' && H.sgNote([], []) === '', 'one short Notes line, or none');
   const P = read('build_scoring_prompt.js'), SG = read('score_gates.js'), B = read('build_run_output.js'), PF = read('picks_file.js');
-  ok(/"strengths": \[\], "gaps": \[\]/.test(P) && /strengths: up to 3 of the posting's main requirements/.test(P) && /'strengths', 'gaps'\]/.test(SG) && /^score-v4[789]$/.test(C.prompt_versions.score),
+  ok(/"strengths": \[\], "gaps": \[\]/.test(P) && /strengths: up to 3 of the posting's main requirements/.test(P) && /'strengths', 'gaps'\]/.test(SG) && /^score-v(4[789]|[5-9]\d)$/.test(C.prompt_versions.score),
     'the scoring reply carries strengths and gaps (asked in the same call, no extra tokens beyond the words); moved out of criteria like the other fields; score-v47');
   ok(/strengths_gaps\[id\] = \{/.test(B) && /r\.sg_note\]/.test(B) && /strengths_gaps_\$\{CFG\.today\}_/.test(PF), 'kept by Pipeline ID in strengths_gaps_<date>_<run>.json, and the Notes line reaches Pipeline');
   { const hp = read('_helpers.js'), fa = hp.slice(hp.indexOf('const fitAdjust'), hp.indexOf('const fitAdjust') + 6000); ok(fa.length > 100 && !/strengths|sg_note|sgList|m\.gaps/.test(fa) && !/strengths|sgList/.test(SG.split('const base = ')[0].split('\n').filter(l => !/^const LIFT/.test(l)).join('\n')), 'never used for the fit, the tier or a gate'); }
@@ -207,7 +207,7 @@ const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAIL ') + msg); if (!
   const hist = Array.from({ length: 12 }, (_, i) => ({ track: 'BA', pay: 40000 + i * 1000 }));
   ok(/postings the agent collected \(last 90 days, BA, 12\): median £45,500/.test(U.ukPayLine('Business Analyst', 'BA', '', hist)) && !/postings the agent/.test(U.ukPayLine('Business Analyst', 'BA', '', hist.slice(0, 9))),
     "the agent's own figure only with 10+ postings of the same track");
-  ok(/if \(r\.market === 'UK'\) \{ const l = ukPayLine/.test(B) && !/ukPayLine|ukAnnual/.test(read('score_gates.js')) && !/ukPay/.test(HELP.slice(HELP.indexOf('const pickWhy'), HELP.indexOf('const pickWhy') + 4000)),
+  ok(/if \(r\.market === 'UK'\) \{ const l = ukPayLine/.test(B) && !/ukPayLine|ukAnnual/.test(read('score_gates.js')) && !/ukPayLine|ukAnnual|UKPAY/.test(HELP.slice(HELP.indexOf('const pickWhy'), HELP.indexOf('const pickWhy') + 4000)),
     'UK roles only, a Notes line only: never in Score & Gates or the picks');
   ok(/\/\/@ukpay/.test(B) && /replace\('\/\/@ukpay\\n'/.test(fs.readFileSync(new URL('../src/build.mjs', import.meta.url), 'utf8')), 'the data is inserted only into Build Run Output at build time (//@ukpay)');
 }

@@ -38,12 +38,16 @@ const emailCount = {};
     if (s.from_domain && !s.from && Number.isFinite(Date.parse(e.receivedDateTime)) && Date.parse(e.receivedDateTime) < CFG.started_ms - (((SRC.alerts || {}).days) || 3) * 864e5) continue;
     // "Your job alert ... is now active" (a new alert's first email) lists no jobs: skipped, counted apart
     if (/\bis now active\b|job alert is active/i.test(String(e.subject || ''))) { stats.alert_activations = (stats.alert_activations || 0) + 1; continue; }
+    if (s.subject && !new RegExp(s.subject, 'i').test(String(e.subject || ''))) continue;   // Glassdoor's account mail comes from the same sender
     stats.emails++; emailCount[s.name]++;
     if (emailsSeen[e.id]) continue;
     emailIds.push(e.id); stats.emails_new++;
     const src = lc(s.name) === 'linkedin' ? 'li_alert' : lc(s.name) + '_alert';
     const sent = Date.parse(e.receivedDateTime);
-    for (const c of alertCards(((e.body || {}).content) || '', rx)) {
+    const cards = alertCards(((e.body || {}).content) || '', rx, { company_first: !!s.company_first });
+    // per sender: alert emails read and the roles they listed (the daily report's line per sender)
+    stats.alert_roles = stats.alert_roles || {}; stats.alert_roles[s.name] = (stats.alert_roles[s.name] || 0) + cards.length;
+    for (const c of cards) {
       const link = srcCleanLink(c.link), mk = srcMarket(c.location, /remote/i.test(c.location));
       if (src === 'indeed_alert') {   // Indeed alert roles per country (uk., ae., sa., pk. ... indeed.com)
         const cc = (String(c.link).match(/\/\/([a-z]{2})\.indeed\.com/i) || [])[1];
@@ -52,7 +56,7 @@ const emailCount = {};
       }
       const ago = c.ago_days;
       cands.push({ source: src, link, title: c.title, company: c.company, location: c.location, ...mk, description: '', salary: c.salary,
-        alert: { title: c.title, company: c.company, location: c.location, salary: c.salary, sender: s.name },
+        alert: { title: c.title, company: c.company, location: c.location, salary: c.salary, sender: s.name, text: c.alert_text || '' },
         date_ms: ago != null ? Date.parse(new Date(sent - ago * 864e5).toISOString().slice(0, 10) + 'T00:00:00Z') : (src === 'li_alert' && Number.isFinite(sent) ? sent : null),
         date_source: ago != null ? `${s.name} alert email ("${ago} days ago")` : (src === 'li_alert' ? 'LinkedIn alert email date (alerts list jobs from the past day)' : 'none'),
         date_trusted: ago != null || src === 'li_alert' });
@@ -83,11 +87,15 @@ const apifyRuns = [];
       const rel = srcRelMs(x.postedAgo || x.postedAtRelative || '');
       const posted = rel != null ? rel : srcMs(x.postedAt);
       const handle = handleOf(x.jobPosterProfileUrl || '');
+      // the Apify search that found it (UKCoreLDN, UKCore, UKPro, UKPro2 ...), from the item's start URL
+      const nu = u => { try { return decodeURIComponent(String(u || '')).replace(/\s+/g, '+'); } catch (e) { return String(u || ''); } };
+      const srch = ((a.searches || []).find(s => nu(s.url) === nu(x.inputUrl || x.input_url || '')) || ((a.searches || []).length === 1 ? a.searches[0] : null) || {}).name || '';
       cands.push({ source: 'apify_li', link: `https://www.linkedin.com/jobs/view/${id}/`, company_link, title: clean(x.title), company: clean(x.companyName), location: clean(x.location),
         ...srcMarket(clean(x.location), /remote/i.test(x.location || '') || /remote/i.test(x.workplaceType || '')), description: clean(x.descriptionText || stripHtml(x.descriptionHtml || '')).slice(0, 6000),
         date_ms: posted, date_source: posted != null ? `linkedin (Apify, "${clean(x.postedAgo || x.postedAtRelative || x.postedAt)}", approximate)` : 'none', date_trusted: posted != null,
         poster: handle && x.jobPosterName ? { handle, name: titleCase(clean(x.jobPosterName)), headline: clean(x.jobPosterTitle || '') } : null,
-        salary: [].concat(x.salaryInfo || x.salary || []).filter(Boolean).join(' '), reposted: srcReposted(x), li_slug: liCompanySlug(x.companyLinkedinUrl || x.companyUrl || '') });
+        salary: [].concat(x.salaryInfo || x.salary || []).filter(Boolean).join(' '), reposted: srcReposted(x), li_slug: liCompanySlug(x.companyLinkedinUrl || x.companyUrl || ''),
+        found_label: srch && a.kind !== 'li_company' ? `${SRC_LABELS.apify_li} (${srch})` : '' });
     } else if (a.kind === 'indeed') {
       const jk = lc(x.jobKey || ''); if (!jk) continue;
       const ext = clean(x.applyUrl || '');
@@ -166,7 +174,7 @@ for (const c of kept) {
     merged.push(m);
   } else stats.duplicates++;
   for (const u of links) if (!m.links.includes(u)) m.links.push(u);
-  if (!m.found_by.includes(SRC_LABELS[c.source])) m.found_by.push(SRC_LABELS[c.source]);
+  { const lab = c.found_label || SRC_LABELS[c.source]; if (!m.found_by.includes(lab)) m.found_by.push(lab); }
   if (!m.sources.includes(c.source)) m.sources.push(c.source);
   if (c.description.length > m.description.length) { m.description = c.description; m.desc_from = c.source; }
   if (c.date_trusted && c.date_ms != null && (!m.date_trusted || c.date_ms < m.date_ms)) Object.assign(m, { date_ms: c.date_ms, date_source: c.date_source, date_trusted: true });

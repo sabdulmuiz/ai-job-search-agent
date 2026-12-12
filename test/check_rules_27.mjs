@@ -8,6 +8,7 @@ const NOW = Date.parse('2026-12-07T05:00:00Z');
 const one = j => ({ first: () => ({ json: j }), all: () => [{ json: j }] });
 const $now = { toFormat: () => '2026-12-07', toMillis: () => NOW, toISO: () => new Date(NOW).toISOString() };
 const C = new Function('$input', '$execution', '$now', '$', 'Date', read('config.js'))(one({ mode: 'live' }), { mode: 'production' }, $now, () => one({}), Date)[0].json;
+C.uk_job_code = { ...C.uk_job_code, enabled: false };   // these rows test the other pick rules; test/check_uk_job_code.mjs covers the UK job code check
 C.started_ms = NOW; C.today = '2026-12-07';
 let fails = 0;
 const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAIL ') + msg); if (!cond) fails++; };

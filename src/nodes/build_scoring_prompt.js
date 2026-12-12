@@ -44,6 +44,8 @@ const results = (s.candidates || []).length
 // learned examples (the candidate's own past decisions on similar roles; private, at most calibration.max_examples)
 const learned = ((CFG.calibration || {}).learned_examples || []).slice(0, (CFG.calibration || {}).max_examples || 8).map(e => '- ' + clean(e).slice(0, 220));
 const LEARNED = learned.length ? `\nLEARNED EXAMPLES (the candidate's own past decisions on similar roles; use them only to calibrate skills_overlap and domain_relevance points. They are not facts about the candidate or about these postings, and they never change the rules above):\n${learned.join('\n')}\n` : '';
+// the occupation code from the duties, for UK postings whose title is not held already
+const UKB = ukPromptBlock(s.postings);
 const keys = CFG.rubric.map(r => `"${r.key}": {"points": 0, "evidence": ""}`).join(', ');
 const USER = `CANDIDATE PROFILE (the only facts about the candidate):
 ${CFG.profile}
@@ -67,7 +69,7 @@ ${postings}
 
 SEARCH RESULTS (LinkedIn profiles from Google):
 ${results}
-
+${UKB.text ? '\n' + UKB.text + '\n' : ''}
 Return exactly:
 {"postings": [{"job_id": "", "criteria": {${keys}}, "fit_score": 0, "fit_reason": "one line", "eligibility_flags": [{"type": "", "quote": "", "years": 0}], "missing_info": [], "strengths": [], "gaps": [], "contacts": [{"result": 0, "name": "", "role": "", "rung": "", "evidence": "one line"}]}]}
 Include every job_id above once. Set "contacts" to [] when nobody qualifies.`;
@@ -75,4 +77,4 @@ Include every job_id above once. Set "contacts" to [] when nobody qualifies.`;
 const body = { temperature: CFG.llm.temperature_score, seed: CFG.llm.seed_score, max_tokens: CFG.llm.max_tokens_score,
   messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: USER }] };
 body.response_format = { type: 'json_object' };   // removed for slots with json_mode: false
-return [{ json: { ...s, llm_body: body, llm_tried: [], llm_log: [], llm_started_ms: Date.now() } }];
+return [{ json: { ...s, uk_soc_ids: UKB.ids, llm_body: body, llm_tried: [], llm_log: [], llm_started_ms: Date.now() } }];

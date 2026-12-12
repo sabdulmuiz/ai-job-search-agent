@@ -10,6 +10,7 @@ const one = j => ({ first: () => ({ json: j }), all: () => [{ json: j }] });
 const many = a => ({ first: () => ({ json: a[0] || {} }), all: () => a.map(j => ({ json: j })) });
 const $now = { toFormat: () => '2026-12-03', toMillis: () => NOW, toISO: () => new Date(NOW).toISOString() };
 const C = new Function('$input', '$execution', '$now', '$', 'Date', read('config.js'))(one({ mode: 'live' }), { mode: 'production' }, $now, () => one({}), Date)[0].json;
+C.uk_job_code = { ...C.uk_job_code, enabled: true, new_entrant: true };   // the public copy ships the UK job code check off
 C.today = '2026-12-03'; C.started_ms = NOW;
 let fails = 0;
 const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAIL ') + msg); if (!cond) fails++; };
@@ -47,7 +48,7 @@ ok(eg && /Cairo/.test(eg.place), 'g: a real on-site place is still read');
 
 // ---- h: the morning run renumbers yesterday's final marks ----
 const today = XL('2026-12-03');
-const row = (id, fit, next, extra = {}) => ({ id, company: 'Co' + id, role: 'Business Analyst', track: 'BA', market: 'UK', tier: 'A', fit, status: 'Shortlisted', applied: '', sponsor: 'yes', posted: today - 1, added: today - 1, next, notes: '', has_text: true, ...extra });
+const row = (id, fit, next, extra = {}) => ({ id, company: 'Co' + id, role: 'Business Analyst', track: 'BA', market: 'UK', tier: 'A', fit, status: 'Shortlisted', applied: '', sponsor: 'yes', posted: today - 1, added: today - 1, next, notes: '', has_text: true, uk_level: 'Likely RQF 6', uk_check: 'two checks 2026-12-12: 2431 / 2431 (two checks agree)', uk_code: '2431', uk_lane: 'Professional',  ...extra });
 const rows = [row(1, 99, 'APPLY TODAY (4): Apply'), row(2, 98, 'APPLY TODAY (1): Apply'), row(3, 97, ''), row(4, 70, 'APPLY TODAY (2): Apply', { tier: 'B' })];
 const first = H.dailyPicks(rows, today, true), later = H.dailyPicks(rows, today, false);
 const ch = (res, id) => (res.changes.find(c => String(c.id) === String(id)) || {}).next;

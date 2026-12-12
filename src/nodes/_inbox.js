@@ -402,7 +402,8 @@ const markAppliedPlan = (pipe, ids, date, noteLine) => {   // noteLine: the Set 
 // One status for one or more Pipeline rows, from the user, the chat or the planner (the planner confirms the inbox's proposals this way).
 // status must be on the workbook's own Status drop-down (allowed); every change adds "<Status> <date> (set by <by>: <note>)" to Notes.
 // Applied = the Mark Applied plan; Interview 1, Interview 2+ and Case / Task fill an empty Interview Date; Expired and Not accepting
-// applications remove the pick mark and give the role's unsent Outreach rows "Not sending (role <status> <date>)"; Rejected sets Next
+// applications remove the pick mark and give the role's unsent Outreach rows "Not sending (role <status> <date>)"; Screening,
+// Interview 1, Interview 2+, Case / Task and Offer set Next Action "<status>: <Interview Date>" (or "date to confirm"); Rejected sets Next
 // Action "Rejected <date>" and parks the company only with park; Withdrawn and Ghosted write Status and the Notes line only. A typed
 // date is never changed. A closed row, or a move back in the Status order, needs force.
 const SET_STATUS_BY = ['you', 'chat', 'planner'];
@@ -443,11 +444,24 @@ const setStatusPlan = (pipe, outr, targ, ids, status, o = {}) => {
     set(pipe, r, 'Status', want, 'status', id);
     addNote(pipe, r, line, id);
     const w = lc(want);
+    const ivBefore = clean(r.get('Interview Date'));
     if (['interview 1', 'interview 2+', 'case / task'].includes(w)) {
       if (!clean(r.get('Interview Date'))) { set(pipe, r, 'Interview Date', xlDate(date), 'interview date', id); did.push(`Interview Date ${date}`); }
       else did.push('Interview Date kept');
     }
-    if (['expired', 'not accepting applications'].includes(w)) {
+    // Screening, Interview 1, Interview 2+, Case / Task and Offer also write Next Action, "<status>: <Interview Date>" (the
+    // date the row already held) or "<status>: date to confirm", so the row never keeps "Apply with a tailored CV" after an interview.
+    // A Next Action that already starts with the new status (the planner's own wording) is kept.
+    if (['screening', 'interview 1', 'interview 2+', 'case / task', 'offer'].includes(w)) {
+      const na = clean(val(pipe, r, 'Next Action'));
+      if (lc(na).startsWith(lc(want) + ':')) did.push('Next Action kept');
+      else {
+        const ms = ivBefore ? toMs(ivBefore) : null;
+        const when = Number.isFinite(ms) && ms ? new Date(ms).toISOString().slice(0, 10) : 'date to confirm';
+        if (set(pipe, r, 'Next Action', `${want}: ${when}`, 'next action', id)) did.push(`Next Action "${want}: ${when}"`);
+      }
+    }
+    if (['expired', 'not accepting applications', 'withdrawn'].includes(w)) {   // Withdrawn too (the UK job code re-check)
       if (pickRankOf(r.get('Next Action'))) { set(pipe, r, 'Next Action', pickBase(r.get('Next Action')), 'mark', id); did.push('pick mark removed'); }
       let n = 0;
       for (const x of outr.rows) {
@@ -495,6 +509,11 @@ const liState = o => {
 const noCodes = role => clean(clean(role).split(/(?<=[a-z]{2})\.(?=[A-Z0-9])/)[0]);   // always: a code is not part of the title
 const noteCut = role => clean(noCodes(role).split(/\s\(|\s\|\s/)[0]);
 const noteRoles = role => { const full = noCodes(role); return [...new Set([full, noteCut(full), shortRole(clean(role))].filter(Boolean))]; };
+// a Pipeline row whose Notes say "No outreach (<who>, <date>): ..." gets no first-contact notes on the follow-ups page
+const NO_OUTREACH_RE = /(?:^|\n)No outreach \(/i;
+// the referral ask (template 6) for an "Alumni referral" row's follow-up
+const alumReferral = (o, r) => { const t = (CFG.alumni || {}).referral_template; if (!t) return '';
+  return clean(String(t).replace('[Name]', firstOf(o.get('Name')) || 'there').replace('[Role]', clean(r.get('Role')) || 'open').replace('[Company]', coName(clean(o.get('Company')) || r.get('Company')))); };
 const followText = (name, role, company) => {
   const f = firstOf(name), c = coName(company), ask = FU().follow_ask || 'I would still welcome a short chat if you have time.';
   let t = '';
@@ -600,7 +619,7 @@ const followupsPlan = (pipe, outr, date, li = {}) => {
     const sent = dayNum(o.get('Date Sent')); if (!sent) continue;
     if (lc(clean(o.get('Replied?'))) === 'yes' || clean(o.get('Outcome')) || /not sending|don't send|invitation withdrawn/i.test(String(o.get('Notes') || ''))) continue;
     const pid = String(clean(o.get('Linked Pipeline ID'))), r = byId.get(pid);
-    if (!r || !OPEN.includes(lc(clean(r.get('Status'))))) continue;
+    if (!r || !OPEN.includes(lc(clean(r.get('Status')))) || NO_OUTREACH_RE.test(String(r.get('Notes') || ''))) continue;
     const fuSent = dayNum(o.get('Follow-up Sent'));
     if (fuSent) continue;   // one follow-up per Outreach row, ever
     const market = clean(r.get('Market')), conn = fuConnected(o), acc = acceptedOn(o);
@@ -615,12 +634,16 @@ const followupsPlan = (pipe, outr, date, li = {}) => {
     const when = alum && acc ? addWorkdays(acc, alumAfter, market) : workdayOn(Math.max(sent, acc) + after, market);
     if (when > today) continue;
     due.push({ ...base, state: conn === 'email' ? 'email' : 'connected', accepted: acc ? xlToIso(acc) : '', due: xlToIso(when), followed: '',
-      draft: clean(o.get('Follow-up (draft)')) ? String(o.get('Follow-up (draft)')).trim() : followText(o.get('Name'), r.get('Role'), clean(o.get('Company')) || r.get('Company')),
-      own_draft: !!clean(o.get('Follow-up (draft)')) });
+      // an alum's follow-up is the referral ask (template 6, alumni.referral_template), not the chat follow-up;
+      // a Follow-up (draft) cell that already asks for a referral is kept
+      draft: alum && alumReferral(o, r) ? (/\brefer/i.test(String(o.get('Follow-up (draft)') || '')) ? String(o.get('Follow-up (draft)')).trim() : alumReferral(o, r))
+        : clean(o.get('Follow-up (draft)')) ? String(o.get('Follow-up (draft)')).trim() : followText(o.get('Name'), r.get('Role'), clean(o.get('Company')) || r.get('Company')),
+      own_draft: !!clean(o.get('Follow-up (draft)')), referral: !!(alum && alumReferral(o, r)) });
   }
   const sentPids = new Set(outr.rows.filter(o => dayNum(o.get('Date Sent'))).map(o => String(clean(o.get('Linked Pipeline ID')))));
   for (const r of pipe.rows) {
     if (lc(clean(r.get('Status'))) !== 'applied' || !dayNum(r.get('Applied Date'))) continue;
+    if (NO_OUTREACH_RE.test(String(r.get('Notes') || ''))) continue;   // "No outreach (...)" in Notes: no first-contact notes
     const pid = String(clean(r.get('ID'))); if (sentPids.has(pid)) continue;
     none.push({ pid, company: clean(r.get('Company')), role: clean(r.get('Role')), market: clean(r.get('Market')), track: clean(r.get('Track')), applied: xlToIso(dayNum(r.get('Applied Date'))),
       ...peopleSearch(r, li), note: firstNote(r.get('Role'), r.get('Company'), r.get('Track')),

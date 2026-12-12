@@ -4,7 +4,9 @@
     "sheet": "Pipeline",
     "table": "PipelineTbl",
     "columns": ["ID", "Date Added", "Company", "Role", "Track", "Market", "Tier", "Source", "Job Link", "Posted Date", "Visa Sponsored?", "Salary (as listed)", "CV Version", "Applied Date", "Status", "Contact Name", "Contact Role", "Contact Email / LinkedIn", "Outreach Date", "Interview Date", "Follow-up Due", "Days Since Applied", "Next Action", "Notes"],
-    "agent_columns": ["Fit Score", "Fit Reason", "Missing Info", "Apply Link", "Job ID", "Date Source", "Found Via", "Run ID", "Agent Version", "Found By", "LinkedIn Job Link", "LinkedIn URL", "Apply By"],
+    "agent_columns": ["Fit Score", "Fit Reason", "Missing Info", "Apply Link", "Job ID", "Date Source", "Found Via", "Run ID", "Agent Version", "Found By", "LinkedIn Job Link", "LinkedIn URL", "Apply By", "UK Job Code", "UK Skill Level", "UK Lane", "UK Min Base Pay", "UK Code Check"],
+    "uk_skill_levels": ["Likely RQF 6", "Shortage list lane", "Borderline", "Likely RQF 3-5"],
+    "uk_lanes": ["Core", "Professional", "Finance", "Shortage list", "Sales"],
     "calculated": {
       "Follow-up Due": "=IF([@[Applied Date]]<>\"\",[@[Applied Date]]+10,IF([@[Outreach Date]]<>\"\",[@[Outreach Date]]+10,\"\"))",
       "Days Since Applied": "=IF([@[Applied Date]]=\"\",\"\",ControlTbl[As Of]-[@[Applied Date]])",

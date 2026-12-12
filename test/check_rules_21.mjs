@@ -79,7 +79,7 @@ await (async () => {
   } catch (e) { console.log('open check error: ' + e.message); }
   ok(!!oc && oc.routes.linkedin === 1 && !seen.some(u => /4100000222/.test(u)) && oc.left_to_planner === 1,
     `5f: the pick's LinkedIn page is read; the non-pick LinkedIn-only row is left to the planner's morning check (routes ${JSON.stringify(oc && oc.routes)}, left ${oc && oc.left_to_planner})`);
-  ok(C.open_check.max_linkedin === 10 && C.open_check.linkedin_max_group === 1, '5f: at most 10 LinkedIn job pages a run, picks and candidates only');
+  ok(C.open_check.max_linkedin === 5 && C.open_check.linkedin_max_group === 0, '5f: at most 5 LinkedIn job pages a run, picks only (11 Dec 2026)');
 })();
 
 // ---- 6.3-6.6: the approved caps ----

@@ -45,5 +45,13 @@ with tempfile.TemporaryDirectory() as d:
         ok(not any(t["tool"] == "AI" for t in r["tool_forms"]), f"{f}: the lowercase repo link (https:// and bare github.com/...) is not read as the posting's AI written wrongly")
     r = run2("prose.md")
     ok(any(t["tool"] == "AI" and t["written"] == "ai" for t in r["tool_forms"]), "prose that writes 'ai' in lower case is still flagged")
+with tempfile.TemporaryDirectory() as d:
+    d = pathlib.Path(d)
+    (d / "jd.txt").write_text("Events Analyst at Pebblebrook Foods. Our trade show runs at ExCel London each spring. You will build reports in Excel and HubSpot.\n", encoding="utf-8")
+    (d / "cv.md").write_text("## Note\nHi Sam, I build weekly reports in Excel and keep the Hubspot pipeline clean.\n", encoding="utf-8")
+    p = subprocess.run([sys.executable, str(EC), str(d / "jd.txt"), str(d / "cv.md"), "--title", "Events Analyst", "--json"], capture_output=True, text=True)
+    r = json.loads(p.stdout.rsplit("ECHO RESULT", 1)[0])["results"][0]
+    ok(not any(t["written"] == "Excel" for t in r["tool_forms"]), "a venue name ('ExCel London') is not read as the posting's spelling of Excel")
+    ok(any(t["tool"] == "HubSpot" and t["written"] == "Hubspot" for t in r["tool_forms"]), "a real tool spelling in the same posting (HubSpot) is still checked")
 print(f"\n{fails} FAILED" if fails else "\nALL PASSED")
 sys.exit(1 if fails else 0)

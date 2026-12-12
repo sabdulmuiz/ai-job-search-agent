@@ -74,6 +74,7 @@ const C = {
     score: ['groq'],              // LLM call 1: rubric scores + contact pick (rule-following, structured JSON)
     draft: ['groq', 'gemini'],    // LLM call 2: LinkedIn note + email (B5: Groq first; Gemini is the fallback)
     fallback_timeout_s: 25,       // the draft step's Gemini call gives up after this many seconds, with no retry (a hang costs under a minute)
+    uk_check: ['gemini'],         // the UK job code's independent second check (another model than scoring; Gemini's daily allowance)
     discover: ['groq'],           // discovery only: one call a day that turns Google results into title / company / location
     temperature_score: 0,         // scoring: no randomness, so the same posting gets the same points
     seed_score: 7,                // fixed seed for scoring, sent to slots with seed: true (Groq honours it on a best-effort basis)
@@ -82,7 +83,7 @@ const C = {
     score_desc_chars: 6000,       // characters of each description sent for scoring (responsibilities and requirements: usefulText)
     max_tokens_draft: 1400
   },
-  prompt_versions: { score: 'score-v49', outreach: 'outreach-v24' },  // bump when you edit a prompt or the scoring rules
+  prompt_versions: { score: 'score-v51', outreach: 'outreach-v24' },  // bump when you edit a prompt or the scoring rules
   // learned examples for the scoring prompt, at most 8 one-line examples from your own decisions (planner
   // APPLY/SKIP reasons, roles applied to or left, outcomes). Filled privately by private/configure_workflow.mjs from
   // private/calibration/learned_examples.json, which private/calibrate.mjs refreshes on Sundays only when agreement improves and the
@@ -230,7 +231,7 @@ const C = {
       prefer: ['un plus', 'un atout', 'souhaité', 'souhaitable'] }
   },
   // a posting written in one of these languages (its common words outnumber English ones: at least min_hits, and
-  // ratio x the English count) is held as that language required, whatever it says about languages (KESTREL LABS 2, 19 Nov 2026)
+  // ratio x the English count) is held as that language required, whatever it says about languages (BRIGHTWATER DATA 2, 19 Nov 2026)
   languages_written: {
     min_hits: 12, ratio: 2,
     english: ['the', 'and', 'you', 'with', 'for', 'our', 'will', 'your', 'are', 'this', 'that', 'have', 'from', 'what', 'who', 'work', 'team', 'about'],
@@ -372,7 +373,20 @@ const C = {
     jd_keep_days: 30,             // pick_texts.json in files_dir keeps each pick's job text this long (picks carried over from earlier runs)
     // a candidate with no saved text has its posting read (never LinkedIn) and is scored again from that text (Groq, inside
     // stop_scoring_at) before it can be marked; a failed fetch or a score below the pick rules skips it for the day
-    rescore: { enabled: true, max: 4, retry_days: 3 }
+    rescore: { enabled: true, max: 4, retry_days: 3 },
+    // 12 Dec 2026 (the user, via the planner: "the agent does not skip any roles that do not have career sites"): every Shortlisted row
+    // keeps its posting text in pick_texts.json (keep_all_texts: every new row's text, whatever its tier); a Shortlisted row whose
+    // text the agent does not have goes to text_queue.json in files_dir. The 07:31 browser reader reads the queue's non-LinkedIn
+    // pages logged out; the 09:00 review reads its LinkedIn pages (and Glassdoor or Indeed pages the logged-out reader could not
+    // read) in the user's signed-in Chrome (Claude in Chrome), the 10:11 fix task only what is still queued: at most
+    // daily_max a day together, one at a time, gap_s apart, stopping for the day at any warning, sign-in wall, bot check or 429
+    // (tools/text_queue.mjs). Until its text is read a UK row is "UK job code: not checked yet (posting text pending)": no mark,
+    // never held or withdrawn on its title (hard_hold titles aside). A UK row whose text arrived from the queue is checked by the
+    // next run's re-score (uk_queue_max a run) or by private/uk_recheck.mjs in the fix task.
+    keep_all_texts: true,
+    // source_max job-board roles not in Pipeline yet (Glassdoor, Indeed, no text) join the queue after the
+    // Shortlisted rows; chrome_hosts: hosts whose page the 09:00 review may read in your signed-in Chrome when the logged-out reader could not
+    text_queue: { enabled: true, daily_max: 25, gap_s: [10, 20], uk_queue_max: 6, source_max: 10, chrome_hosts: ['glassdoor', 'indeed'] }
   },
   // --- Top-up (2 Dec 2026, C3): when the carry-over pool and this run's expected new candidates fall short of the candidate list,
   //     the run takes more companies (the next deferred ones of the focus market, or the markets in priority order) and scores more
@@ -404,8 +418,8 @@ const C = {
   open_check: {
     li_fail_close_hours: 48,   // a LinkedIn-only row is closed after a second failed load at least this many hours after the first (or on closed wording)
     enabled: true,
-    max_linkedin: 10,             // LinkedIn job pages per run for this check (counted in the day's job_pages); the first 429 stops LinkedIn for the day
-    linkedin_max_group: 1,        // LinkedIn pages only for picks (0) and pick candidates (1); other rows are left to the planner's morning check
+    max_linkedin: 5,              // LinkedIn job pages per run for this check (counted in the day's job_pages); the first 429 stops LinkedIn for the day (11 Dec 2026: 5, was 10)
+    linkedin_max_group: 0,        // LinkedIn pages only for picks (0; candidates were 1); the planner's morning check reads every LinkedIn row
     skip_li_after_block: true,    // a day after LinkedIn blocked its first request, no LinkedIn job pages here (company pages only)
     max_pages: 12,                // company or job-system pages per run (picks and pick candidates only)
     fallback_pages: 20,           // once LinkedIn stops at a wall, up to this many more rows are checked on the company's own posting
@@ -430,7 +444,7 @@ const C = {
     max_list: 250,                // messages listed per run
     max_read: 40,                 // candidate messages read in full per run
     skip_senders: ['jobalert', 'alert', 'newsletter', 'digest', 'jobs-listings', 'jobs-noreply@linkedin', 'messages-noreply@linkedin', 'notifications-noreply@linkedin',
-      'invitations@', 'login@', 'register', 'candidatesupport@', 'notify@bayt', 'jobs@gulftalent'],   // job alert and digest senders are never read here
+      'invitations@', 'login@', 'register', 'candidatesupport@', 'notify@bayt', 'jobs@gulftalent', 'noreply@glassdoor'],   // job alert and digest senders are never read here
     park_days: 90,                // a rejection parks the company this long, then it goes back to To research
     // LinkedIn Easy Apply confirmations ("Alex, your application was sent to <Company>") count as confirmations;
     // the company comes from the subject only (the body lists other jobs)
@@ -592,7 +606,7 @@ const C = {
   // more words also counts ("EY-Parthenon", "Deloitte LLP", "PwC Middle East"). Add or remove firms here.
   client_placement_exempt: ['Accenture', 'EY', 'Ernst & Young', 'EY-Parthenon', 'McKinsey', 'BCG', 'Boston Consulting Group', 'Bain', 'Deloitte',
     'PwC', 'PricewaterhouseCoopers', 'KPMG', 'Oliver Wyman', 'Kearney', 'A.T. Kearney', 'Capgemini', 'IBM', 'IBM Consulting', 'Grant Thornton',
-    'BDO', 'Altman Solon', 'Konrad', 'Strategy&', 'Roland Berger', 'L.E.K. Consulting', 'Simon-Kucher', 'Baringa', 'Cognizant', 'Westbrook Talent Consulting'],
+    'BDO', 'Altman Solon', 'Konrad', 'Strategy&', 'Roland Berger', 'L.E.K. Consulting', 'Simon-Kucher', 'Baringa', 'Cognizant', 'Halcyon Markets Consulting'],
   task_job: {
     enabled: true,
     strong: ['\\bjob\\s+assistance(?:\\s+service)?\\b', '\\bhome[- ]based\\s+(?:\\w+\\s+)?tasks?\\b', '\\bregistration\\s+fees?\\b', '\\bprocessing\\s+fees?\\b',
@@ -692,6 +706,96 @@ const C = {
   // UK Skilled Worker salary figures (GBP a year), a flag only: a UK role whose stated yearly pay is under
   // new_entrant gets "Salary below the Skilled Worker new-entrant rate"; from new_entrant to under general, "only meets the new-entrant rate"
   uk_salary_check: { new_entrant: 33400, general: 41700 },
+  // the UK job code check. A UK role is shortlisted only when its likely occupation code (SOC 2020, read from the
+  // posting's duties, never the title alone) is in Table 1 of Appendix Skilled Occupations (RQF 6 or above) or on the Temporary
+  // Shortage List. Three layers: title rules in code (title_rules), the duties check in the scoring call, an independent second
+  // check by another model before a role can be a pick. Official data in src/data/uk_soc.json (tools/uk_official_data.py, daily).
+  // Every label says "likely": the employer chooses the code. Other markets are not touched.
+  uk_job_code: {
+    enabled: false,   // true: UK roles must look sponsorable for a new Skilled Worker applicant (see the comment above)
+    markets: ['UK'],
+    new_entrant: false,            // the candidate qualifies for new-entrant rates: a code's minimum is its new-entrant rate
+    core_lane: {                  // first choice: automation and GTM engineering
+      codes: ['2134', '2139', '2133'],   // 2133 counts as core only from a core title
+      locations_first: ['London'],
+      // inside the core lane, at the same fit, a 2134 or 2139 role ranks above a 2133 one. From the
+      // SSC "AI Experimental" mapping (Skills England, v1.0.0, 27 Apr 2026): AI development skill scores weighted by skill importance,
+      // highest for 2134/03 (21.1), 2134/02 (18.1) and 2139/01 (17.3). A tie-break only, never a gate or a score.
+      tie_break: ['2134', '2139', '2133'],
+      any_industry: true
+    },
+    tsl_lane: true,               // Data Analyst 3544 and 3133 (Temporary Shortage List)
+    tsl_daily_max: 4,             // at most 4 of the daily picks
+    uk_finance_lane: true,        // 2422: credit risk, credit and commercial finance analyst only
+    finance_daily_max: 2,
+    uk_sales_lane: true,          // Account Manager, Key Account Manager, Business Development Manager (3556) only
+    sales_daily_max: 2,           // ranked last
+    borderline_in_picks: 0,       // a Borderline role never counts in the daily picks
+    borderline_list_max: 3,       // shown in today.md for your own call
+    likely_min: 0.7,              // the duties check's lowest confidence for "Likely RQF 6"
+    strict_min: 0.8,              // core or mixed titles, a 3556 role, or a title whose ONS index entry is RQF 3-5
+    share_min: 50,                // the share of the posting's duties that must belong to the code
+    second_check: true,           // the independent second check (another model) before a UK role can be a pick
+    second_check_min_fit: 80,     // ... for roles that could be picks (fit at least this)
+    pay_floor: 33400,             // the general new-entrant salary floor (GBP a year, basic pay only)
+    salary_minimum_note: true,    // the pay notes replace uk_salary_check's two lines for UK roles with a code
+    // the Skills Classification Explorer API (personal key in the n8n credential "SSC Explorer API", on since 12 Dec); daily_max stays under its 100 a day
+    ssc_api: { enabled: true, daily_max: 80, semantic_max: 40 },
+    // a posting that places you at a client of the company (a consultancy placing its hire on a
+    // client's programme, "on behalf of our client", "Client Industry: ...") is held "UK: placed at a client": the Skilled Worker
+    // guidance (SW 5.6) does not let a sponsor assign a sponsored worker to a third party as contract labour. client_placement above
+    // and these UK patterns count; client_placement_exempt firms (their own consulting staff) never do.
+    placement_hold: true,
+    placement_patterns: ['\\bconsultancy\\s+(?:focused\\s+on\\s+)?providing\\s+(?:specialist\\s+)?talent\\b', '\\bclient\\s+industry\\s*:',
+      '\\bjoin\\s+an?\\s+(?:major|large[- ]scale|global|leading|high[- ]profile)\\s+(?:[\\w-]+\\s+){0,4}?(?:programme|program|project)\\s+(?:within|at|for)\\s+(?:a|an|one\\s+of)\\s+(?:the\\s+)?(?:leading|major|global|large|top|tier[- ]1|international|well[- ]known)\\b',
+      '\\bconsultancy\\s+seeking\\s+an?\\s+[^.]{0,120}?\\bto\\s+support\\s+an?\\s+[^.]{0,80}?\\b(?:transformation|programme|program)\\s+(?:within|at|for)\\s+(?:the|a|an)\\s+[^.]{0,40}?\\b(?:sector|bank|client|organisation|organization)\\b'],
+    // title rules: [title words (| between), class, likely codes, options]; the first rule that matches wins, so the specific
+    // ones come first. Classes: hard_hold (held without a model call), core, tsl, mixed (the duties decide), rqf6 (still checked).
+    // options: lane (finance / sales: only while that lane is on), if (a word that must also be in the title), unless (a word
+    // that must not be). A UK title that matches no rule is mixed.
+    title_rules: [
+      ['database administrator|database admin', 'tsl', ['3133']],
+      ['junior data analyst|data analyst', 'tsl', ['3544']],
+      ['junior|graduate|trainee|apprentice|intern', 'hard_hold', ['3552'], { if: ['sales', 'account', 'business development', 'saas', 'telesales'] }],
+      ['sales development representative|business development representative|sdr|bdr|sales representative|sales rep|inside sales|telesales|lead generation', 'hard_hold', ['3552']],
+      ['business development executive|business development associate|account executive|sales executive|sales associate|sales consultant|sales advisor|sales adviser', 'hard_hold', ['3552']],
+      ['account management specialist|sales coordinator|sales administrator|account coordinator', 'hard_hold', ['3552']],
+      ['saas sales|tech sales', 'hard_hold', ['3552'], { unless: ['manager'] }],
+      ['partnerships executive|partnerships associate|partnership executive|partnership associate', 'hard_hold', ['3552']],
+      ['marketing automation|marketing executive|marketing coordinator|marketing assistant|growth hacker|crm coordinator|market intelligence', 'hard_hold', ['3554']],
+      ['customer success|business systems analyst|business support|project support', 'hard_hold', ['3549']],
+      ['sales solutions engineer', 'hard_hold', ['3552']],   // a sales role under an engineer title
+      ['gtm engineer|go to market engineer|growth engineer|revenue engineer|revops engineer|revenue operations engineer|gtm systems engineer|ai automation engineer|automation engineer|automation developer|ai engineer|ai solutions engineer|ai agent engineer|agentic engineer|ai agents engineer|forward deployed engineer|solutions engineer|integration engineer|integrations engineer|workflow automation|ai implementation|ai operations engineer|low code developer|no code developer|low code|no code|n8n|zapier|make com|clay', 'core', ['2134', '2133', '2139'],
+        { unless: ['plc', 'plant', 'industrial', 'manufacturing', 'scada', 'robotics', 'controls', 'mechanical', 'electrical', 'hvac', 'building', 'test', 'qa', 'quality', 'network', 'infrastructure', 'devops', 'process automation'] }],   // PLC / plant automation: off-track, the engineer rule
+      ['coordinator|administrator|assistant|officer', 'hard_hold', ['3549']],
+      ['sales development manager', 'mixed', ['3556', '3552']],
+      ['credit risk analyst|credit analyst|commercial finance analyst', 'rqf6', ['2422'], { lane: 'finance' }],
+      ['key account manager|strategic account manager|corporate account manager|senior account manager|account manager|business development manager|sales manager', 'rqf6', ['3556'], { lane: 'sales' }],
+      ['technical business analyst|it business analyst', 'rqf6', ['2133']],
+      ['business analyst|commercial analyst|associate consultant|consulting analyst|consulting associate|business consultant|management consultant|strategy consultant|data consultant|transformation analyst|advisory analyst|advisory associate', 'rqf6', ['2431', '2139']],
+      ['pricing analyst', 'rqf6', ['2422', '2431']],
+      ['marketing analyst|risk analyst', 'rqf6', ['2434', '2431']],
+      ['associate product manager|junior product manager|product manager|apm', 'rqf6', ['2132', '3556']],
+      ['ai strategy|ai strategist|ai transformation|ai adoption', 'rqf6', ['2431']],
+      ['ai solutions|solutions consultant', 'rqf6', ['2133']],
+      ['revops consultant|revenue operations consultant|consultant', 'rqf6', ['2431', '2139']],
+      ['revenue operations|revops|sales operations|sales analyst|gtm operations|gtm analyst|go to market analyst|gtm systems|revenue systems|sales systems|business operations|bizops|product operations|product analyst|marketing operations|commercial operations|growth operations|growth analyst|crm analyst|hubspot|salesforce|strategy and operations|strategy analyst|strategy associate|founder s office|founders office|revenue analyst|analytics|ai', 'mixed', ['2431', '2133', '3544', '3549']]
+    ],
+    // the codes' names for the hold text before scoring (Appendix Skilled Occupations; test/check_uk_job_code.mjs checks they match)
+    hold_titles: { '3552': 'Business sales executives', '3554': 'Advertising and marketing associate professionals', '3549': 'Business associate professionals not elsewhere classified', '3543': 'Project support officers' },
+    // the duties check's candidate codes and, for each likely code, its nearest rivals (their SSC tasks go in the prompt)
+    candidates: ['2431', '2133', '2134', '2139', '2132', '2422', '2432', '2433', '2434', '2440', '3556', '3544', '3549', '3554', '3552', '3543', '3133', '4151', '7'],
+    rivals: { '2431': ['3549', '3544'], '2133': ['3544', '3549'], '2134': ['3544', '3549'], '2139': ['3549'], '2132': ['3556'], '2422': ['3544'], '2434': ['3554'], '3556': ['3552'], '3544': ['2433', '2431'] },
+    // the UK sales checker (3556): the posting must show at least two of these, and not be mainly the SDR work below
+    sales_signals: {
+      accounts: ['own a portfolio', 'portfolio of accounts', 'named accounts', 'own accounts', 'territory', 'revenue target', 'sales target', 'quota', 'book of business', 'key accounts', 'grow accounts', 'account growth'],
+      senior_buyers: ['c-suite', 'c suite', 'senior stakeholders', 'senior decision makers', 'decision-makers', 'executive stakeholders', 'board level', 'senior buyers', 'procurement'],
+      forecasting: ['forecast', 'account plan', 'account planning', 'pipeline management'],
+      strategy: ['sales strategy', 'commercial strategy', 'go-to-market strategy', 'account strategy', 'shape the strategy', 'pricing strategy', 'negotiat'],
+      manages: ['manage a team', 'line manage', 'mentor', 'coach', 'train the team', 'lead a team', 'team of']
+    },
+    sdr_work: ['cold call', 'cold-call', 'book meetings', 'booking meetings', 'book appointments', 'set appointments', 'lead qualification', 'qualify leads', 'qualifying leads', 'outbound prospecting', 'generate leads', 'lead generation', 'scripted demo', 'meetings for the account executives', 'meetings for our account executives', 'dials']
+  },
   // UK pay benchmark, a Notes line on each UK role only (never a score, pick or sponsor change). Official
   // figures: ONS ASHE Table 14.7a (full-time annual gross pay by SOC 2020) and the gov.uk going rates, in src/data/uk_pay.json
   // (refresh with tools/uk_pay_update.py; --check once a month says when a new edition is out).
@@ -766,13 +870,20 @@ const C = {
       'Akkodis', 'Advanced Resource Managers', 'DSJ Global',
       'eir business talent', 'eir evo talent', 'itContracting', 'HR Ways', 'TALENTMATE', 'Connexus Recruit',
       'Swisslinx', 'Infinity Quest', 'Wave Visas', 'CFO Insights', 'United Media', 'Private Equity Insights',
-      'E-Solutions', 'Centre People Appointments'],   // IT staffing firms posting for unnamed clients (planner skips)
+      'E-Solutions', 'Centre People Appointments', 'iXceed Solutions', 'Arrows', 'Arrows Group'],   // IT staffing firms posting for unnamed clients (planner skips)   // iXceed Solutions, Arrows (planner skips)
         // lead-generation posters (dozens of near-identical ads a run)   // Swisslinx (all regions), Infinity Quest, Wave Visas (immigration go-betweens)
    // TALENTMATE (job board posting for Veremark), Connexus Recruit   // HR Ways (Pakistan); Jumpstart is a graduate marketplace (employer named later)   // eir's IT recruitment arm (ads say "with our client")
     name_words: ['recruitment', 'recruiting', 'recruiters', 'staffing', 'search', 'resourcing', 'headhunting', 'headhunters', 'talent solutions', 'personnel', 'placement', 'placements', 'executive search',
       'immigration', 'visa', 'visas'],   // immigration and visa go-betweens
     name_patterns: ['\\bconsultants?\\s+in\\s+[A-Za-z]'],   // "... Consultants in Delhi"
     not_names: ['Visa'],   // Visa the payments company (alone, or with company or place words only) is never an agency
+    // a job code in the title ("Business Analyst (20359)", "Ref: BA-1234") together with a fixed contract length
+    // ("Contract: 6 months", "6-month contract") or a day rate in the text is an agency posting for a client
+    code_contract: {
+      title_code: ['\\(\\s*(?:ref|req|job|id)?\\s*[#:.]?\\s*[A-Z]{0,4}-?\\d{4,}\\s*\\)', '\\b(?:ref|req|job\\s*(?:code|id|ref))\\s*[#:.]?\\s*[A-Z]{0,4}-?\\d{3,}\\b'],
+      contract: ['\\bcontract(?:\\s+(?:length|duration|term))?\\s*[:-]\\s*\\d+\\s*(?:\\+\\s*)?months?\\b', '\\b\\d+[- ]?months?\\s+(?:rolling\\s+|initial\\s+)?contract\\b'],
+      day_rate: ['\\bday\\s+rate\\b', '\\bdaily\\s+rate\\b', '[£$€]\\s?\\d[\\d,]*\\s*(?:-\\s*[£$€]?\\s?\\d[\\d,]*\\s*)?(?:per\\s+day|\\/\\s*day|p\\/?d)\\b', '\\b(?:inside|outside)\\s+ir35\\b']
+    },
 
     title_patterns: ['\\b(?:at|for|with|join)\\s+(?:a|an)\\s+(?:(?:vc|pe)[- ])?(?:backed|funded|leading|fast[- ]growing|growing|global|top|well[- ]funded|series\\s+[a-e]|award[- ]winning|high[- ]growth|innovative|established)\\b[^,(]*',
       '\\bat\\s+(?:(?:vc|pe)[- ])?(?:backed|funded)\\b[^,(]*', '\\b(?:for|with)\\s+(?:our|a|an)\\s+client\\b'],
@@ -978,7 +1089,13 @@ const C = {
       // Oman, one search over the job boards plus Bayt and GulfTalent (both list Oman roles)
       { market: 'Oman', location: 'Muscat OR Oman', keywords: ['GTM Engineer', 'Revenue Operations', 'Sales Operations', 'Business Analyst', 'Data Analyst', 'Strategy Associate'],
         boards: [['job-boards.greenhouse.io', 'boards.greenhouse.io', 'jobs.ashbyhq.com', 'jobs.lever.co', 'apply.workable.com', 'bayt.com', 'gulftalent.com']], daily: [0] },
-      { market: 'UK', location: 'London OR "United Kingdom" OR UK', keywords: ['GTM Engineer', 'Go-to-Market Engineer', 'Revenue Operations', 'Sales Operations', 'Business Analyst', 'Data Analyst', 'Marketing Automation', 'AI Automation', 'Automation Specialist', 'GTM Analyst', 'Market Intelligence'],
+      // 12 Dec 2026 (UK job code check; planner request of 12 Dec, section 3): the UK core lane first, then the other UK titles. The board-site query holds about five titles in 32 words: GTM Engineer, AI
+      // Automation Engineer, Forward Deployed Engineer, Revenue Operations and Business Analyst; the rest are cut in cut_order. Go-to-Market
+      // Engineer, Sales Operations, Solutions Engineer and RevOps Engineer are left out of this query (Apify and Indeed still ask Sales
+      // Operations for the UK; a plain "Solutions Engineer" search also brings sales solutions engineers); no
+      // title the UK check holds by its title (hard_hold: Marketing Automation, Market Intelligence, AE, SDR/BDR, sales or marketing
+      // executive, coordinator); test/check_uk_job_code.mjs checks it
+      { market: 'UK', location: 'London OR "United Kingdom" OR UK', keywords: ['GTM Engineer', 'AI Automation Engineer', 'Forward Deployed Engineer', 'Revenue Operations', 'Business Analyst', 'Data Analyst', 'AI Automation', 'Automation Specialist', 'GTM Analyst'],
         boards: ['ATS'] },
       { market: 'UK', location: 'London OR "United Kingdom" OR UK', keywords: ['GTM Engineer', 'Revenue Operations', 'Business Analyst', 'Data Analyst', 'Strategy Associate', 'Strategy & Operations'],
         boards: [['welcometothejungle.com', 'app.otta.com']] },
@@ -994,6 +1111,7 @@ const C = {
   //     UK sponsor check and the company caps. Counters and the emails already used live in sources_state.json (files_dir).
   sources: {
     enabled: true,
+    alert_full_chars: 600,        // an alert email card with at least this much text gives the role its posting text
     max_postings: 120,            // roles passed on to Intake per run after every filter, newest first
     waiting_max: 300,             // roles kept in the waiting list (not scored today, or past max_postings); each comes back while within freshness_days
     // Role-first: each role is checked on its own (track, title rules, SDR/BDR, senior, market, freshness, US
@@ -1019,7 +1137,10 @@ const C = {
         { name: 'Indeed', markets: [], from: 'donotreply@jobalert.indeed.com', link: 'indeed\\.com/(?:rc/clk|viewjob|pagead/clk)[^"\\s]*[?&]jk=[a-f0-9]{8,}' },
         { name: 'GulfTalent', markets: ['UAE', 'Saudi Arabia', 'Qatar', 'Oman'], from: 'jobs@gulftalent.com', link: 'gulftalent\\.com/[a-z-]+/jobs/[a-z0-9-]+-\\d{4,}' },
         { name: 'Naukrigulf', markets: ['UAE', 'Saudi Arabia', 'Qatar', 'Oman'], from: 'myalerts@naukrigulf.com', link: 'naukrigulf\\.com/[^"\\s]*-jid-\\d+' },
-        { name: 'Bayt', markets: ['UAE', 'Saudi Arabia', 'Qatar', 'Oman'], from: '', from_domain: 'bayt.com', link: 'bayt\\.com/[a-z-]+/(?:[a-z-]+/)?jobs?/[a-z0-9-]+-\\d{5,}' }
+        { name: 'Bayt', markets: ['UAE', 'Saudi Arabia', 'Qatar', 'Oman'], from: '', from_domain: 'bayt.com', link: 'bayt\\.com/[a-z-]+/(?:[a-z-]+/)?jobs?/[a-z0-9-]+-\\d{5,}' },
+        // Glassdoor alerts (set up 12 Dec, sent to the mailbox's UK alias); only "job alert" emails count (not
+        // profile or account mail); each card is company, rating, title, place, pay; a "(Glassdoor Est.)" pay is Glassdoor's guess, not used
+        { name: 'Glassdoor', markets: ['UK'], from: 'noreply@glassdoor.com', subject: 'job alert', company_first: true, link: 'glassdoor\\.[a-z.]+/(?:partner/jobListing\\.htm|job-listing/)[^"\\s]*[?&](?:jobListingId|jl)=\\d{6,}' }
       ],
       max_pages: 30,              // job pages read per run on Bayt, Naukrigulf, GulfTalent and Indeed (a block stops that site for the run)
     },
@@ -1033,10 +1154,16 @@ const C = {
       block_days: 2,              // no LinkedIn search on a day after LinkedIn blocked its first request this many days running (0 = off)
       job_pages: 20,              // job pages read a day (roles no source has a description for), best-ranked roles first
       pause_s: [4, 11],           // a random pause between two LinkedIn pages
+      // the UK core lane (automation and GTM engineering) first, London then the whole UK, then the
+      // other UK titles; the UK list is its own (Sales Operations, Marketing Automation and the other medium-skilled titles left out)
       searches: [
+        { market: 'UK', location: 'London, England, United Kingdom', titles: ['GTM Engineer', 'Go-to-Market Engineer', 'Growth Engineer', 'RevOps Engineer', 'GTM Systems', 'AI Automation Engineer', 'Automation Engineer', 'AI Engineer'] },
+        { market: 'UK', location: 'London, England, United Kingdom', titles: ['AI Solutions Engineer', 'Solutions Engineer', 'Forward Deployed Engineer', 'AI Agent', 'Workflow Automation', 'AI Implementation', 'n8n'] },
+        { market: 'UK', location: 'United Kingdom', titles: ['GTM Engineer', 'Go-to-Market Engineer', 'Growth Engineer', 'RevOps Engineer', 'GTM Systems', 'AI Automation Engineer', 'Automation Engineer', 'AI Engineer', 'AI Solutions Engineer', 'Solutions Engineer', 'Forward Deployed Engineer', 'AI Agent', 'Workflow Automation', 'AI Implementation', 'n8n'] },
+        { market: 'UK', location: 'United Kingdom', titles: ['Business Analyst', 'Technical Business Analyst', 'IT Business Analyst', 'Commercial Analyst', 'Pricing Analyst', 'Marketing Analyst', 'Risk Analyst', 'Credit Risk Analyst', 'Credit Analyst', 'Commercial Finance Analyst', 'Strategy Analyst', 'Strategy Associate'] },
+        { market: 'UK', location: 'United Kingdom', titles: ['Associate Consultant', 'Consulting Analyst', 'Management Consultant', 'Strategy Consultant', 'Business Consultant', 'Transformation Analyst', 'Associate Product Manager', 'Solutions Consultant', 'Revenue Operations', 'Data Analyst', 'Account Manager', 'Key Account Manager', 'Business Development Manager'] },
         { market: 'UAE', location: 'United Arab Emirates', titles: ['GTM Engineer', 'Revenue Operations', 'Sales Operations', 'Business Analyst', 'Strategy Analyst', 'Account Manager'] },
         { market: 'Saudi Arabia', location: 'Saudi Arabia', titles: ['GTM Engineer', 'Revenue Operations', 'Sales Operations', 'Business Analyst', 'Strategy Analyst', 'Account Manager'] },
-        { market: 'UK', location: 'United Kingdom', titles: ['GTM Engineer', 'Revenue Operations', 'Business Analyst', 'Strategy Analyst', 'Marketing Automation'] },   // Account Executive -> Marketing Automation (SALES is Gulf only)
         { market: 'Ireland', location: 'Ireland', titles: ['GTM Engineer', 'Revenue Operations', 'Business Analyst', 'Data Analyst'] },
         { market: 'Qatar', location: 'Qatar', titles: ['Revenue Operations', 'Sales Operations', 'Business Analyst', 'Data Analyst'] },
         { market: 'Oman', location: 'Oman', titles: ['Sales Operations', 'Business Analyst', 'Data Analyst'] },
@@ -1083,15 +1210,24 @@ const C = {
           'marketing automation', 'ai automation', 'automation specialist', 'gtm analyst', 'market intelligence'],   // score-v46 (3 Dec 22:33, 22:51); max_results and the cost per run are unchanged
         // the SALES queries go only on these countries' turns (SALES is Gulf only since 3 Dec); the UK turn leaves them out
         sales_queries: ['account manager', 'account executive'], sales_query_markets: ['UAE', 'Saudi Arabia'],
+        // the UK's own list, the core lane first (the UK turn uses only these)
+        uk_queries: ['gtm engineer', 'ai automation engineer', 'automation engineer', 'solutions engineer', 'ai engineer', 'revops engineer', 'workflow automation', 'n8n',
+          'business analyst', 'technical business analyst', 'commercial analyst', 'pricing analyst', 'marketing analyst', 'credit risk analyst', 'commercial finance analyst',
+          'strategy analyst', 'associate consultant', 'management consultant', 'transformation analyst', 'associate product manager', 'revenue operations', 'data analyst',
+          'account manager', 'key account manager', 'business development manager'],
         // misceres, for the UK and the UAE only, when blackfalcondata returns nothing there two runs in a row (Dashboard says so)
         fallback: 'misceres~indeed-scraper', fallback_id: 'hMvNSpz3JnHgl5jkh', fallback_countries: { UK: 'GB', UAE: 'AE' }, fallback_max_day: 10, fallback_usd_per_job: 0.006 },
       // your 20 LinkedIn job alerts. f_E: 2 = Entry level, 4 = Mid-Senior level
       searches: [
-        { name: 'G13', markets: ['UAE', 'Saudi Arabia', 'UK'], f_E: [2, 4], titles: ['GTM Engineer', 'Revenue Operations', 'RevOps', 'Sales Operations', 'CRM Analyst', 'Revenue Analyst',
+        { name: 'UKCoreLDN', markets: ['UK'], location: 'London, England, United Kingdom', f_E: [2, 4], titles: ['GTM Engineer', 'Go-to-Market Engineer', 'Growth Engineer', 'RevOps Engineer', 'GTM Systems', 'AI Automation Engineer', 'Automation Engineer', 'AI Engineer', 'AI Solutions Engineer', 'Solutions Engineer', 'Forward Deployed Engineer', 'AI Agent', 'Workflow Automation', 'AI Implementation', 'n8n'] },   // the UK core lane, London first
+        { name: 'UKCore', markets: ['UK'], f_E: [2, 4], titles: ['GTM Engineer', 'Go-to-Market Engineer', 'Growth Engineer', 'RevOps Engineer', 'GTM Systems', 'AI Automation Engineer', 'Automation Engineer', 'AI Engineer', 'AI Solutions Engineer', 'Solutions Engineer', 'Forward Deployed Engineer', 'AI Agent', 'Workflow Automation', 'AI Implementation', 'n8n'] },
+        { name: 'UKPro', markets: ['UK'], f_E: [2, 4], titles: ['Business Analyst', 'Technical Business Analyst', 'IT Business Analyst', 'Commercial Analyst', 'Pricing Analyst', 'Marketing Analyst', 'Risk Analyst', 'Credit Risk Analyst', 'Credit Analyst', 'Commercial Finance Analyst', 'Strategy Analyst', 'Strategy Associate'] },
+        { name: 'UKPro2', markets: ['UK'], f_E: [2, 4], titles: ['Associate Consultant', 'Consulting Analyst', 'Management Consultant', 'Strategy Consultant', 'Business Consultant', 'Transformation Analyst', 'Associate Product Manager', 'Solutions Consultant', 'Revenue Operations', 'Data Analyst', 'Account Manager', 'Key Account Manager', 'Business Development Manager'] },
+        { name: 'G13', markets: ['UAE', 'Saudi Arabia'], f_E: [2, 4], titles: ['GTM Engineer', 'Revenue Operations', 'RevOps', 'Sales Operations', 'CRM Analyst', 'Revenue Analyst',
           'Marketing Operations', 'AI Automation', 'AI Operations', 'Workflow Automation', 'GTM Systems', 'Revenue Systems', 'Marketing Automation', 'Automation Specialist', 'GTM Analyst', 'Market Intelligence'] },   // Deal Desk dropped (22:51)
         { name: 'G9', markets: ['European Union', 'Qatar', 'Netherlands', 'Oman', 'Pakistan', 'Ireland'], f_E: [2, 4], titles: ['GTM Engineer', 'Revenue Operations', 'RevOps', 'Sales Operations',
           'CRM Analyst', 'Revenue Analyst', 'Marketing Operations', 'AI Automation'] },   // Deal Desk dropped
-        { name: 'B15', markets: ['UAE', 'Saudi Arabia', 'UK'], f_E: [2], titles: ['Business Analyst', 'Data Analyst', 'Commercial Analyst', 'Pricing Analyst', 'Strategy Analyst', 'Strategy Associate',
+        { name: 'B15', markets: ['UAE', 'Saudi Arabia'], f_E: [2], titles: ['Business Analyst', 'Data Analyst', 'Commercial Analyst', 'Pricing Analyst', 'Strategy Analyst', 'Strategy Associate',
           'Business Operations', 'Associate Consultant', 'Product Analyst', 'Associate Product Manager', 'Consulting Analyst', 'Advisory Analyst', 'Transformation Analyst',
           'Market Intelligence'] },   // Business Systems Analyst and Financial Analyst dropped, Market Intelligence added (22:51)
         { name: 'B10', markets: ['Ireland', 'Qatar', 'Oman', 'Netherlands', 'Pakistan'], f_E: [2], titles: ['Business Analyst', 'Data Analyst', 'Commercial Analyst', 'Pricing Analyst',
@@ -1111,12 +1247,13 @@ const C = {
       month_cap: 190,             // no request once this many were made this month (a margin under 200)
       reset_day: 15,
       searches: [                 // one request each a day; each takes the next title of its list in turn
-        { market: 'UK', country: 'gb', titles: ['revenue operations', 'sales operations', 'revops analyst', 'sales operations analyst'] },
-        { market: 'UK', country: 'gb', titles: ['business analyst', 'strategy analyst', 'commercial analyst', 'strategy associate'] },
-        { market: 'UK', country: 'gb', titles: ['gtm engineer', 'crm analyst', 'marketing automation', 'automation specialist', 'gtm analyst'] },
+        // the UK core lane first (London, then the UK), then the other UK titles
+        { market: 'UK', country: 'gb', titles: ['gtm engineer in London', 'ai automation engineer in London', 'automation engineer in London', 'solutions engineer in London', 'ai engineer in London', 'revops engineer in London', 'forward deployed engineer in London', 'workflow automation in London', 'ai implementation in London', 'n8n in London', 'growth engineer in London', 'ai solutions engineer in London', 'go-to-market engineer in London', 'gtm systems in London', 'ai agent in London'] },
+        { market: 'UK', country: 'gb', titles: ['gtm engineer', 'ai automation engineer', 'automation engineer', 'solutions engineer', 'ai engineer', 'revops engineer', 'forward deployed engineer', 'workflow automation', 'ai implementation', 'n8n', 'growth engineer', 'ai solutions engineer', 'go-to-market engineer', 'gtm systems', 'ai agent'] },
         { market: 'Gulf', country: ['ae', 'sa', 'qa'], titles: ['revenue operations', 'business analyst', 'sales operations', 'data analyst', 'strategy analyst', 'account manager'] },
-        { market: 'UK', country: 'gb', titles: ['data analyst', 'product analyst', 'revenue analyst', 'associate product manager'] },
-        { market: 'UK', country: 'gb', titles: ['marketing operations', 'market intelligence', 'ai automation', 'business operations analyst'] }
+        { market: 'UK', country: 'gb', titles: ['business analyst', 'technical business analyst', 'it business analyst', 'commercial analyst', 'pricing analyst', 'marketing analyst', 'risk analyst', 'credit risk analyst', 'credit analyst', 'commercial finance analyst'] },
+        { market: 'UK', country: 'gb', titles: ['strategy analyst', 'strategy associate', 'associate consultant', 'consulting analyst', 'management consultant', 'strategy consultant', 'business consultant', 'transformation analyst', 'associate product manager', 'solutions consultant', 'revenue operations'] },
+        { market: 'UK', country: 'gb', titles: ['data analyst', 'account manager', 'key account manager', 'business development manager'] }
       ]
     },
     // "source broken: <name>" (Holds and the Dashboard) when a source that normally finds roles returns none this many runs in a row

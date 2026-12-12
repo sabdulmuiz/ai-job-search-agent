@@ -48,7 +48,7 @@ for (const r of readRows('Read Pipeline')) {
     activeByCompany.get(n).push({ id: cellOf(r, 'ID'), role: cellOf(r, 'Role'), link: canonUrl(cellOf(r, 'Job Link')) });
   }
   if (cellOf(r, 'Run ID')) touch(lastAgent, n, toMs(cellOf(r, 'Date Added')));
-  if (statusIn(cellOf(r, 'Status'), CFG.skip_company_statuses || [])) {
+  if (statusIn(cellOf(r, 'Status'), CFG.skip_company_statuses || []) && !ukCodeWithdrawn(cellOf(r, 'Notes'))) {   // a UK job code withdrawal does not skip the company
     const t = Math.max(...['Date Added', 'Applied Date', 'Outreach Date', 'Interview Date'].map(k => toMs(cellOf(r, k))).filter(Number.isFinite), -Infinity);
     if (!Number.isFinite(t) || daysAgo(t) <= (CFG.skip_company_days || 0)) skipCompany.set(n, cellOf(r, 'Status'));
   }
@@ -136,7 +136,7 @@ targets.forEach((r, idx) => {
   const tracks = tracksForFit(cellOf(r, 'Track Fit', 'Track'));   // Multiple or empty = all; GTM also brings SALES
   const seen = [toMs(cellOf(r, 'Last Researched')), lastAgent.get(normName(company))].filter(Number.isFinite);
   const last_ms = seen.length ? Math.max(...seen) : NaN;
-  // a row the job sources added carries the agent's Job Link too (Wolseley, Bramblecote ... were taken as your own links)
+  // a row the job sources added carries the agent's Job Link too (Wolseley, Fallowmere ... were taken as your own links)
   const agentRow = /added by the agent from (discovery|job sources)/i.test(cellOf(r, 'Notes')) && !/\bmy link\b/i.test(cellOf(r, 'Notes'));
   const sourceRow = /added by the agent from job sources/i.test(cellOf(r, 'Notes'));   // a role-first company
   const c = {
@@ -223,7 +223,7 @@ const RF0 = ((CFG.sources || {}).role_first) || {};
 let RF = RF0;
 const srcRoles = RF.enabled && !backlogRun() ? (srcs.discovered || []) : [];   // Part G: the backlog run scores no source role (they keep waiting)
 disc = { ...disc, discovered: [...(disc.discovered || []), ...(RF.enabled ? [] : (srcs.discovered || []))], holds: [...(disc.holds || []), ...(srcs.holds || [])] };
-const trackOf = title => Object.keys(CFG.tracks).filter(t => CFG.tracks[t].some(w => hasKw(title, w)));
+const trackOf = (title, market) => market && ukLaneTrack(title, market) ? [ukLaneTrack(title, market)] : Object.keys(CFG.tracks).filter(t => CFG.tracks[t].some(w => hasKw(title, w)));   // UK core lane
 const discSkipped = [];   // roles discovery found that are not worth a company slot (one Holds row lists them)
 const snippetYears = t => { const m = String(t || '').match(/(\d{1,2})\s*(?:\+|to|-|–)\s*(?:\d{1,2}\s*)?years?/i); return m ? Number(m[1]) : 0; };
 for (const d of disc.discovered || []) {
@@ -236,7 +236,7 @@ for (const d of disc.discovered || []) {
   let c = byKey.get('name:' + normName(d.company)) || (bd && byKey.get('board:' + bd.join(':').toLowerCase()));
   // discovery is a keyword search: a title outside your tracks, with an excluded word or a senior title, asking more
   // years than you target, or a role outside your markets (Other included) is not worth a new company slot
-  const why = !trackOf(d.title).length ? 'off-track' : excludedTitle(d.title) ? 'excluded title' : seniorHold(d.title, Object.keys(CFG.tracks)) ? 'senior title'
+  const why = ukHardHold(d.title, d.market) ? 'UK: medium-skilled title (job code)' : !trackOf(d.title, d.market).length ? 'off-track' : excludedTitle(d.title, d.market) ? 'excluded title' : seniorHold(d.title, Object.keys(CFG.tracks)) ? 'senior title'
     : snippetYears(d.snippet) > CFG.max_years_required ? `${snippetYears(d.snippet)}+ years` : d.market === 'Other' ? (d.market_note || 'outside your markets').replace(/\.$/, '')
     : (!d.market && !bd) ? 'location not shown' : '';
   if (why && !(c && c.source === 'targets' && !['off-track', 'excluded title', 'senior title'].includes(why))) {
@@ -473,9 +473,9 @@ if (RF.enabled && srcRoles.length) {
     if (suppressed.has('name:' + nk) || (tc && (suppressed.has(tc.key) || (tc.domain && suppressed.has('domain:' + tc.domain))))) { bumpRf('suppressed'); continue; }
     if (tc && tc.never) { bumpRf('company parked'); continue; }
     if (skipCompany.has(nk)) { bumpRf('company rejected'); holdR(d, 'intake', `Not scored: a Pipeline row for this company is ${skipCompany.get(nk)} (skip_company_statuses, last ${CFG.skip_company_days} days).`); continue; }
-    const track = titleTrack(d.title, Object.keys(CFG.tracks), tc ? tc.sector : '');
+    const track = titleTrack(d.title, Object.keys(CFG.tracks), tc ? tc.sector : '', d.market);
     if (!track) { bumpRf('off-track'); continue; }
-    if (excludedTitle(lc(d.title))) { bumpRf('excluded title'); continue; }
+    if (excludedTitle(lc(d.title), d.market)) { bumpRf('excluded title'); continue; }
     if (sdrTitle(d.title)) { bumpRf('SDR/BDR'); holdR(d, 'filter', 'SDR/BDR excluded.'); continue; }
     const sen = seniorHold(d.title, Object.keys(CFG.tracks));
     if (sen) { bumpRf('senior title'); holdR(d, 'filter', sen + '.'); continue; }
@@ -487,6 +487,8 @@ if (RF.enabled && srcRoles.length) {
     if (!market && clean(d.location)) { bumpRf('outside your markets'); continue; }
     if (!market) { bumpRf('location unknown'); holdR(d, 'filter', 'Location unknown: the source gives no job location.'); continue; }
     if (market === 'Other') { bumpRf('outside your markets'); continue; }
+    const ukH = ukHardHold(d.title, market);   // UK job code, layer 1 (the title)
+    if (ukH) { bumpRf('UK: medium-skilled title (job code)'); holdR(d, 'uk job code', ukH + '.'); continue; }
     if (FOCUS && market !== FOCUS) { bumpRf('other market (focus ' + FOCUS + ')'); rfWaiting.push({ ...d, description: String(d.description || '').slice(0, 4000), waiting_since: d.waiting_since || CFG.today }); continue; }
     if (d.date_ms == null || !d.date_trusted) { bumpRf('date unknown'); holdR(d, 'filter', `Date unknown: check yourself (${d.date_source || 'no date shown'}).`); continue; }
     if ((CFG.started_ms - d.date_ms) / 864e5 > CFG.freshness_days) { bumpRf('too old'); holdR(d, 'filter', `Too old (posted ${new Date(d.date_ms).toISOString().slice(0, 10)}).`); continue; }
@@ -494,7 +496,7 @@ if (RF.enabled && srcRoles.length) {
     if (adH) { bumpRf('admin role'); holdR(d, 'filter', adH + '.'); continue; }
     const pmH = pmDreamHold(d.title, d.company);   // score-v46 (the user, 3 Dec 22:51)
     if (pmH) { bumpRf('product manager (dream targets only)'); holdR(d, 'filter', pmH + '.'); continue; }
-    const stH = salesTrackHold(track, market);   // score-v44
+    const stH = salesTrackHold(track, market, d.title);   // score-v44
     if (stH) { bumpRf('SALES outside the Gulf'); holdR(d, 'filter', stH); continue; }
     if (mi.us_residence) { bumpRf('US residence'); holdR(d, 'eligibility', mi.note || 'Needs US residence.'); continue; }
     const authQ = (mi.auth_check || market === 'Remote') ? workAuthNeeded(d.title + '. ' + (d.description || ''), 'US', { noSponsor: !mi.auth_check }) : '';
