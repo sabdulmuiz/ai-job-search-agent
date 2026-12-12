@@ -2680,7 +2680,11 @@ const textQueueEntry = (r, todayDay) => {
 // a job-board posting the posting-text queue may read for a source role that is not in Pipeline yet
 // (Glassdoor or Indeed, no text): 'src:glassdoor:<id>' or 'src:indeed:<jk>'; '' for any other link
 const srcQueueKey = u => { u = String(u || ''); const g = u.match(/glassdoor\.[a-z.]+\/[^\s"]*?[?&](?:jl|jobListingId)=(\d{6,})/i); if (g) return 'src:glassdoor:' + g[1];
-  const j = /indeed\./i.test(u) && u.match(/[?&](?:jk|vjk)=([a-f0-9]{8,})/i); return j ? 'src:indeed:' + j[1].toLowerCase() : ''; };
+  const j = /indeed\./i.test(u) && u.match(/[?&](?:jk|vjk)=([a-f0-9]{8,})/i); if (j) return 'src:indeed:' + j[1].toLowerCase();
+  const a = /indeed\./i.test(u) && /\/pagead\/clk/i.test(u) && u.match(/[?&]ad=([A-Za-z0-9_-]{10,})/); if (a) return 'src:indeed:ad:' + a[1];   // sponsored jobs
+  // every alert source's card that is too short to judge joins the queue: LinkedIn (signed-in readers) and the Gulf boards (browser)
+  const l = /linkedin\.com/i.test(u) && u.match(/\/jobs\/view\/(?:[^/?#]*-)?(\d{6,})/i); if (l) return 'src:linkedin:' + l[1];
+  const b = u.match(/(gulftalent|naukrigulf|bayt)\.com\/[^\s"?#]*?-(?:jid-)?(\d{4,})(?:[/?#]|$)/i); return b ? `src:${b[1].toLowerCase()}:${b[2]}` : ''; };
 // the rules' date for the Notes lines: "(tables of 11 Nov 2025, checked 12 Dec)"
 const ukDate = d => { const x = new Date(String(d || '').slice(0, 10) + 'T12:00:00Z'); return isNaN(x) ? '' : x.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }); };
 const ukRulesDate = checked => { const U = typeof UKSOC !== 'undefined' ? UKSOC : {}; const f = ukDate;

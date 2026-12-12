@@ -9,12 +9,16 @@
 // a stop is per reader (a block the logged-out browser meets does not stop the signed-in Chrome read, nor the other
 // way round); the daily cap stays shared. Entries whose id starts "src:" are job-board roles not in Pipeline yet (Glassdoor, Indeed);
 // their text is saved under "id:src:..." and the next run scores them.
+// a third reader, "planner": the planner's 09:30 review reads the same signed-in entries as "chrome" (LinkedIn,
+//   and the Glassdoor or Indeed pages the browser reader failed on) in the Claude app's built-in browser on the user's own session, when
+//   Claude in Chrome was not reachable at 09:00. It has its own stop and its own failed list, and shares the daily cap.
+//   Works from any shell on the Mac (no Claude Code paths or environment): sqlite3 is found at /usr/bin when not on PATH.
 // Every text read goes into pick_texts.json by Pipeline ID (from: browser or chrome); the next run's pick re-score checks a UK row
 // from it, and private/uk_recheck.mjs (fix task) can check it the same day.
-//   node tools/text_queue.mjs list [--reader chrome|browser] [--json]   what is left today (the daily cap and a stop applied)
-//   node tools/text_queue.mjs save <id> <text file> --from chrome|browser [--link <url>]
-//   node tools/text_queue.mjs stop "<why>" [--reader chrome|browser]    stop for the day (a warning, sign-in wall, bot check or 429)
-//   node tools/text_queue.mjs fail <id> "<why>"                          the browser reader could not read it (a Glassdoor or Indeed page then goes to Chrome)
+//   node tools/text_queue.mjs list [--reader chrome|planner|browser] [--json]   what is left today (the daily cap and a stop applied)
+//   node tools/text_queue.mjs save <id> <text file> --from chrome|planner|browser [--link <url>]
+//   node tools/text_queue.mjs stop "<why>" [--reader chrome|planner|browser]    stop for the day (a warning, sign-in wall, bot check or 429)
+//   node tools/text_queue.mjs fail <id> "<why>" [--reader planner]              could not read it (browser: a Glassdoor or Indeed page then goes to Chrome)
 //   node tools/text_queue.mjs status
 // --dir <files_dir> overrides the files folder (tests); the default is the configured workflow's sponsor_check.files_dir.
 import fs from 'node:fs';
@@ -22,7 +26,9 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
-export const QUEUE_DEFAULTS = { daily_max: 25, gap_s: [10, 20], chrome_hosts: ['glassdoor', 'indeed'] };
+export const READERS = ['chrome', 'planner', 'browser'];
+export const SIGNED_IN = ['chrome', 'planner'];   // both read the entries whose reader is "chrome"
+export const QUEUE_DEFAULTS = { daily_max: 25, gap_s: [10, 20], chrome_hosts: ['glassdoor', 'indeed', 'bayt', 'gulftalent', 'naukrigulf'] };
 export const STOP_WORDS = /\b(?:sign in|sign up|join now|log in to|security verification|let'?s do a quick security check|captcha|are you a human|unusual activity|too many requests|429|access denied|temporarily restricted|warning)\b/i;
 
 const readJ = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
@@ -61,10 +67,14 @@ export function leftToday({ queue, store, state, reader = '', dailyMax = QUEUE_D
   const room = Math.max(0, dailyMax - (Number(state.read) || 0));
   const has = id => String((store['id:' + id] || {}).jd || '').length >= minChars;
   const failedBrowser = q => reader === 'browser' && (state.failed || {})[String(q.id)];   // the browser reader does not try a failed page again today
+  const failedPlanner = q => reader === 'planner' && ((state.failed_by || {}).planner || {})[String(q.id)];
+  const want = reader === 'planner' ? 'chrome' : reader;   // the planner reads the signed-in entries
   return (queue.rows || []).map(q => ({ ...q, reader: readerOf(q, state, hosts) }))
-    .filter(q => !has(q.id) && (!reader || q.reader === reader) && !failedBrowser(q) && (reader || !stoppedFor(state, q.reader))).slice(0, room);
+    .filter(q => !has(q.id) && (!want || q.reader === want) && !failedBrowser(q) && !failedPlanner(q) && (reader || !stoppedFor(state, q.reader))).slice(0, room);
 }
-export const failState = (state, id, why) => ({ ...state, failed: { ...(state.failed || {}), [String(id)]: String(why || 'not read').slice(0, 160) } });
+export const failState = (state, id, why, reader = 'browser') => reader === 'browser'
+  ? { ...state, failed: { ...(state.failed || {}), [String(id)]: String(why || 'not read').slice(0, 160) } }
+  : { ...state, failed_by: { ...(state.failed_by || {}), [reader]: { ...((state.failed_by || {})[reader] || {}), [String(id)]: String(why || 'not read').slice(0, 160) } } };
 
 // the text saved for one row (pick_texts.json format), and the state after it
 export function saveText({ store, state, id, text, from, link = '', day = todayPkt(), company = '', role = '' }) {
@@ -81,7 +91,9 @@ export const stopState = (state, why, reader = '') => reader
   ? { ...state, stops: { ...(state.stops || {}), [reader]: String(why || 'stopped') }, stopped_at: new Date().toISOString() }
   : { ...state, stopped: String(why || 'stopped'), stopped_by: '', stopped_at: new Date().toISOString() };
 
-const running = () => { try { return Number(execFileSync('sqlite3', [path.join(process.env.HOME, '.n8n/database.sqlite'), "select count(*) from execution_entity where status in ('running','new','waiting')"]).toString().trim()); } catch { return 0; } };
+// sqlite3 from PATH, else macOS's own: a shell outside Claude Code may not have Anaconda's on PATH. No sqlite3 at all = treated as a run going.
+export const SQLITE = (() => { for (const b of ['sqlite3', '/usr/bin/sqlite3', '/opt/anaconda3/bin/sqlite3']) { try { execFileSync(b, ['-version'], { stdio: 'ignore' }); return b; } catch {} } return ''; })();
+const running = () => { if (!SQLITE) return 1; try { return Number(execFileSync(SQLITE, [path.join(process.env.HOME, '.n8n/database.sqlite'), "select count(*) from execution_entity where status in ('running','new','waiting')"]).toString().trim()); } catch { return 1; } };
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const a = process.argv.slice(2), cmd = a[0];
@@ -97,12 +109,13 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     if (a.includes('--json')) console.log(JSON.stringify({ date: state.date, read: state.read, daily_max: C.daily_max, gap_s: C.gap_s, stopped: state.stopped, stops, failed: state.failed, left }, null, 1));
     else {
       console.log(`queue ${queue.date || '-'}: ${(queue.rows || []).length} rows (${(queue.rows || []).filter(q => String(q.id).startsWith('src:')).length} job-board roles not in Pipeline yet); today ${state.read} of ${C.daily_max} read${Object.keys(stops).length ? `; STOPPED: ${Object.entries(stops).map(([k, v]) => `${k}: ${v}`).join('; ')}` : ''}`);
-      for (const q of left) console.log(`${q.id}\t${q.reader}\t${q.market}\t${q.age_days ?? '?'}d\t${q.company} - ${q.role}\t${q.reader === 'chrome' ? (q.linkedin || q.link) : q.link}`);
+      for (const q of left) console.log(`${q.id}\t${q.reader}\t${q.market}\t${q.age_days ?? '?'}d\t${q.company} - ${q.role}\t${q.reader === 'chrome' ? (q.linkedin || q.link) : q.link}${q.uk ? '\tUK' : ''}`);
     }
   } else if (cmd === 'save') {
     const id = a[1], file = a[2], from = opt('--from', '');
-    if (!id || !file || !['chrome', 'browser'].includes(from)) { console.error('usage: save <id> <text file> --from chrome|browser'); process.exit(2); }
-    if (running()) { console.error('an n8n run is going: wait for it (pick_texts.json is rewritten at its end)'); process.exit(3); }
+    if (!id || !file || !READERS.includes(from)) { console.error('usage: save <id> <text file> --from chrome|planner|browser'); process.exit(2); }
+    if (opt('--reader', '') && !READERS.includes(opt('--reader', ''))) { console.error('reader: chrome, planner or browser'); process.exit(2); }
+    if (running()) { console.error(SQLITE ? 'an n8n run is going: wait for it (pick_texts.json is rewritten at its end)' : 'sqlite3 not found: cannot check whether an n8n run is going; not saved'); process.exit(3); }
     if (stoppedFor(state, from)) { console.error(`stopped for today: ${stoppedFor(state, from)}`); process.exit(4); }
     if ((Number(state.read) || 0) >= C.daily_max) { console.error(`daily cap reached (${C.daily_max})`); process.exit(4); }
     const store = readJ(pF, {}), q = (queue.rows || []).find(r => String(r.id) === String(id)) || {};
@@ -115,6 +128,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     saveState(dir, stopState(state, a[1], opt('--reader', ''))); console.log(`stopped for today${opt('--reader', '') ? ' (' + opt('--reader', '') + ' reader)' : ''}: ${a[1]}`);
   } else if (cmd === 'fail') {
     if (!a[1]) { console.error('usage: fail <id> "<why>"'); process.exit(2); }
-    saveState(dir, failState(state, a[1], a[2])); console.log(`not read by the browser reader: ${a[1]}`);
+    const fr = opt('--reader', 'browser'); if (!READERS.includes(fr)) { console.error('reader: chrome, planner or browser'); process.exit(2); }
+    saveState(dir, failState(state, a[1], a[2], fr)); console.log(`not read by the ${fr} reader: ${a[1]}`);
   } else { console.error('commands: list, save, stop, fail, status'); process.exit(2); }
 }

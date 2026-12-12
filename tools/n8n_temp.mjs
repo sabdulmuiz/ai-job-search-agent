@@ -13,7 +13,10 @@ import { execFileSync } from 'node:child_process';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const N8N = process.env.N8N_BIN || '/usr/local/lib/node_modules/n8n/bin/n8n';
-const ENV = { ...process.env, N8N_RUNNERS_BROKER_PORT: process.env.N8N_RUNNERS_BROKER_PORT || '5689' };
+// node's own folder first on PATH: n8n starts its Code-node runner with `node` from PATH, which a shell outside Claude Code
+// (the planner's) may not have (12 Dec 2026, fix c)
+const ENV = { ...process.env, PATH: [path.dirname(process.execPath), '/usr/local/bin', '/usr/bin', '/bin', process.env.PATH || ''].filter(Boolean).join(':'),
+  N8N_RUNNERS_BROKER_PORT: process.env.N8N_RUNNERS_BROKER_PORT || '5689' };
 const API = process.env.N8N_API_URL || 'http://localhost:5678/api/v1';
 const CLEANUP = 'tmpCleanup01';
 
@@ -30,9 +33,9 @@ function importAndRun(wf) {
   const file = path.join(tmp, 'wf.json');
   fs.writeFileSync(file, JSON.stringify(wf));
   try {
-    execFileSync('node', [N8N, 'import:workflow', '--input=' + file], { env: ENV, stdio: 'ignore' });
+    execFileSync(process.execPath, [N8N, 'import:workflow', '--input=' + file], { env: ENV, stdio: 'ignore' });
     let raw = '';
-    try { raw = execFileSync('node', [N8N, 'execute', '--id=' + wf.id, '--rawOutput'], { env: ENV, maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'ignore'] }).toString(); }
+    try { raw = execFileSync(process.execPath, [N8N, 'execute', '--id=' + wf.id, '--rawOutput'], { env: ENV, maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'ignore'] }).toString(); }
     catch (e) { raw = String(e.stdout || ''); }
     const j = JSON.parse(raw.slice(raw.indexOf('{')));
     return (j.data || j).resultData;

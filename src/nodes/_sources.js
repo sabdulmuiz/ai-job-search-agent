@@ -51,6 +51,12 @@ const srcCleanLink = u => {
   if (/linkedin\.com/i.test(u) && li) return `https://www.linkedin.com/jobs/view/${li}/`;
   const jk = (u.match(/[?&](?:jk|vjk)=([a-f0-9]{8,})/i) || [])[1];
   if (/indeed\./i.test(u) && jk) { const cc = (u.match(/^https?:\/\/([a-z]{2})\.indeed\.com/i) || [])[1]; return `https://${cc ? lc(cc) : 'www'}.indeed.com/viewjob?jk=${lc(jk)}`; }
+  // Indeed's sponsored jobs in alert emails link to pagead/clk with an ad ID and no job ID; the ad and its
+  // click check are kept, the alert ID (alid), the tracking token (tmtk) and the rest dropped
+  const ad = /indeed\./i.test(u) && /\/pagead\/clk/i.test(u) ? (u.match(/[?&]ad=([A-Za-z0-9_-]{10,})/) || [])[1] : '';
+  if (ad) { const cc = (u.match(/^https?:\/\/([a-z]{2})\.indeed\.com/i) || [])[1];
+    const keep = ['mo', 'ad', 'xkcb', 'camk', 'jsa'].map(k => (u.match(new RegExp('[?&](' + k + '=[^&#]*)')) || [])[1]).filter(Boolean);
+    return `https://${cc ? lc(cc) : 'www'}.indeed.com/pagead/clk?${keep.join('&')}`; }
   if (/gulftalent\.com|naukrigulf\.com|bayt\.com/i.test(u)) return u.split(/[?#]/)[0];
   // a Glassdoor alert link carries tracking and a user ID; only the job listing ID is kept
   const gd = (u.match(/^https?:\/\/(?:www\.)?(glassdoor\.[a-z.]+)\/[^\s"]*?[?&](?:jl|jobListingId)=(\d{6,})/i) || []);
@@ -62,6 +68,7 @@ const srcJobKey = u => {
   const b = boardPostingId(u); if (b) return b.join(':').toLowerCase();
   const li = /linkedin\.com/i.test(u) ? linkedInJobId(u) : ''; if (li) return 'linkedin:' + li;
   const jk = /indeed\./i.test(u) ? (String(u).match(/[?&](?:jk|vjk)=([a-f0-9]{8,})/i) || [])[1] : ''; if (jk) return 'indeed:' + lc(jk);
+  const ad = /indeed\./i.test(u) && /\/pagead\/clk/i.test(u) ? (String(u).match(/[?&]ad=([A-Za-z0-9_-]{10,})/) || [])[1] : ''; if (ad) return 'indeed:ad:' + ad;   // 12 Dec 2026 (fix c)
   const id = (String(u).match(/(?:gulftalent\.com\/.*-|naukrigulf\.com\/.*-jid-|bayt\.com\/.*-)(\d{4,})/i) || [])[1];
   if (id) return hostOf(u).split('.').slice(-2, -1)[0] + ':' + id;
   const gd = (String(u).match(/glassdoor\.[a-z.]+\/[^\s"]*?[?&](?:jl|jobListingId)=(\d{6,})/i) || [])[1]; if (gd) return 'glassdoor:' + gd;
@@ -80,6 +87,10 @@ const srcMs = v => { if (v == null || v === '') return null; if (typeof v === 'n
 // one alert email -> its job cards. Job links are marked, the rest becomes lines; a card is the lines after its link
 // (a link repeated around one card counts once). Each site writes title, company and place in that order; LinkedIn
 // writes "Company · Place" on one line.
+// the email's footer and its alert settings end the last card: before this the last card of every alert took
+// the footer (unsubscribe text, the company's address, the line naming the account holder) as its "description", and Indeed's is
+// over the 600-character text rule. A line matching this ends the card; lines after it belong to no card until the next job link.
+const ALERT_FOOTER = /^(?:unsubscribe\b|manage (?:this |your )?(?:job )?alerts?\b|manage your email|edit (?:this )?alert\b|install linkedin widgets|stay updated at a glance|this (?:e-?mail|mail|message) (?:was|is) (?:intended|sent|meant) for\b|you are receiving\b|you received this (?:e-?mail|mail)\b|you(?:'re| are) receiving this\b|learn why we included this|©|\(c\) \d{4}|copyright\b|privacy policy\b|terms (?:of use|& conditions|and conditions)\b|view jobs: since\b|see all jobs\b|see more jobs\b|view all jobs\b|show more jobs\b|do you find these jobs relevant|these jobs are based on your alert|salaries estimated if unavailable|do not share this email|this email contains secure links|important: this email contains|we(?:'|’)re committed to bringing you|get the [a-z.]+ app\b|download the [a-z.]+ app\b|applies are a click away|alert frequency\b|questions\? contact|help center\b|\u00b9 displayed here are)/i;
 const ALERT_NOISE = /^(easy apply|easily apply|actively recruiting|promoted|new|apply now|view job|view all.*|see all jobs.*|urgently hiring|be an early applicant|responsive employer|hiring multiple candidates|\d+\+? (connections?|school alumni|alumni|applicants?)( .*)?|\d+ (company )?alumni( .*)?|.*\bapplicants?\b.*|[\s­͏‌]*)$/i;
 const ALERT_SALARY = /(?:\$|£|€|\b(?:aed|sar|qar|omr|pkr|rs\.?|usd|gbp|eur)\s?)[\d,.]+|\b\d[\d,.]*\s*(?:k\b|a (?:month|year|hour|day))|\bper (?:month|year|annum|hour)\b/i;
 const ALERT_YEARS = /^\d+\s*(?:-\s*\d+\s*|\+\s*)?years?(?:\(s\))?$/i;
@@ -87,6 +98,10 @@ const ALERT_MON = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug:
 const srcPostedOn = l => { const m = String(l).match(/^posted on\s+(\d{1,2})\s+([a-z]{3})[a-z]*\s+(\d{2}|\d{4})$/i); if (!m || ALERT_MON[lc(m[2])] == null) return null;
   const y = m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3]); const t = Date.UTC(y, ALERT_MON[lc(m[2])], Number(m[1]));
   return Math.max(0, Math.floor(((CFG.started_ms || Date.now()) - t) / 864e5)); };
+// an alert's set-up email ("Your new <X> job alert is ready", "... is now active", "alert created", "confirm
+// your job alert") is not an alert: it is skipped and never counted in the per-sender line. Returns the reason, or ''.
+const SRC_CONFIRM = /\bis now active\b|\bjob alert is (?:active|ready|set up|live)\b|\byour new\b.{0,80}\b(?:job )?alert\b|\balert (?:has been )?(?:created|set up|saved|activated)\b|\bconfirm your (?:job )?alert\b|^welcome to\b|\byou(?:'ve| have) (?:created|set up|subscribed to) (?:a |an |your )?(?:new )?(?:job )?alert\b/i;
+const srcConfirmation = (subject, html = '') => SRC_CONFIRM.test(String(subject || '')) ? 'set-up email (subject)' : '';
 const alertCards = (html, linkRx, opts = {}) => {
   const rx = linkRx instanceof RegExp ? linkRx : new RegExp(linkRx, 'i');
   let h = String(html || '').replace(/<style[\s\S]*?<\/style>|<head[\s\S]*?<\/head>/gi, ' ');
@@ -98,6 +113,7 @@ const alertCards = (html, linkRx, opts = {}) => {
   for (const line of lines) {
     const m = line.match(/^@@LINK (.+)@@$/);
     if (m) { const key = srcJobKey(m[1]); if (cur && cur.key === key) continue; cur = { link: m[1], key, lines: [] }; cards.push(cur); continue; }
+    if (cur && ALERT_FOOTER.test(line)) { cur = null; continue; }   // the footer belongs to no card
     if (cur && cur.lines.length < 80) cur.lines.push(line);   // the rest of a card is kept (alert_text) when the alert carries the description
   }
   const seen = new Set();

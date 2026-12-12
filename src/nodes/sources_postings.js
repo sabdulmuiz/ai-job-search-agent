@@ -36,17 +36,20 @@ const emailCount = {};
     const fromAddr = lc((((e.from || {}).emailAddress) || {}).address || '');
     if (s.from_domain && !s.from && !(fromAddr === lc(s.from_domain) || fromAddr.endsWith('@' + lc(s.from_domain)) || fromAddr.endsWith('.' + lc(s.from_domain)))) continue;
     if (s.from_domain && !s.from && Number.isFinite(Date.parse(e.receivedDateTime)) && Date.parse(e.receivedDateTime) < CFG.started_ms - (((SRC.alerts || {}).days) || 3) * 864e5) continue;
-    // "Your job alert ... is now active" (a new alert's first email) lists no jobs: skipped, counted apart
-    if (/\bis now active\b|job alert is active/i.test(String(e.subject || ''))) { stats.alert_activations = (stats.alert_activations || 0) + 1; continue; }
-    if (s.subject && !new RegExp(s.subject, 'i').test(String(e.subject || ''))) continue;   // Glassdoor's account mail comes from the same sender
-    stats.emails++; emailCount[s.name]++;
+    // an alert's set-up email ("... is now active", "Your new <X> job alert is ready": srcConfirmation) is not
+    // counted as an alert email in the per-sender line, but every job card in it is still read (Glassdoor's carries the first batch)
+    const setup = !!srcConfirmation(e.subject);
+    if (setup) { stats.alert_activations = (stats.alert_activations || 0) + 1; stats.alert_setup = stats.alert_setup || {}; stats.alert_setup[s.name] = (stats.alert_setup[s.name] || 0) + 1; }
+    else if (s.subject && !new RegExp(s.subject, 'i').test(String(e.subject || ''))) continue;   // Glassdoor's account mail comes from the same sender
+    else { stats.emails++; emailCount[s.name]++; }
     if (emailsSeen[e.id]) continue;
     emailIds.push(e.id); stats.emails_new++;
     const src = lc(s.name) === 'linkedin' ? 'li_alert' : lc(s.name) + '_alert';
     const sent = Date.parse(e.receivedDateTime);
     const cards = alertCards(((e.body || {}).content) || '', rx, { company_first: !!s.company_first });
     // per sender: alert emails read and the roles they listed (the daily report's line per sender)
-    stats.alert_roles = stats.alert_roles || {}; stats.alert_roles[s.name] = (stats.alert_roles[s.name] || 0) + cards.length;
+    if (setup) { stats.alert_setup_roles = stats.alert_setup_roles || {}; stats.alert_setup_roles[s.name] = (stats.alert_setup_roles[s.name] || 0) + cards.length; }
+    else { stats.alert_roles = stats.alert_roles || {}; stats.alert_roles[s.name] = (stats.alert_roles[s.name] || 0) + cards.length; }
     for (const c of cards) {
       const link = srcCleanLink(c.link), mk = srcMarket(c.location, /remote/i.test(c.location));
       if (src === 'indeed_alert') {   // Indeed alert roles per country (uk., ae., sa., pk. ... indeed.com)

@@ -384,9 +384,11 @@ const C = {
     // never held or withdrawn on its title (hard_hold titles aside). A UK row whose text arrived from the queue is checked by the
     // next run's re-score (uk_queue_max a run) or by private/uk_recheck.mjs in the fix task.
     keep_all_texts: true,
-    // source_max job-board roles not in Pipeline yet (Glassdoor, Indeed, no text) join the queue after the
-    // Shortlisted rows; chrome_hosts: hosts whose page the 09:00 review may read in your signed-in Chrome when the logged-out reader could not
-    text_queue: { enabled: true, daily_max: 25, gap_s: [10, 20], uk_queue_max: 6, source_max: 10, chrome_hosts: ['glassdoor', 'indeed'] }
+    // source_max job-board roles not in Pipeline yet whose alert card is too short to
+    // judge join the queue after the Shortlisted rows (LinkedIn ones go to the signed-in readers: the 09:00 review's Chrome, then the
+    // 09:30 planner, reader "planner"); chrome_hosts: hosts whose page the signed-in readers may read when the logged-out reader could
+    // not (a block there sets that host aside for the day instead of stopping the browser reader)
+    text_queue: { enabled: true, daily_max: 25, gap_s: [10, 20], uk_queue_max: 6, source_max: 10, chrome_hosts: ['glassdoor', 'indeed', 'bayt', 'gulftalent', 'naukrigulf'] }
   },
   // --- Top-up (2 Dec 2026, C3): when the carry-over pool and this run's expected new candidates fall short of the candidate list,
   //     the run takes more companies (the next deferred ones of the focus market, or the markets in priority order) and scores more
@@ -1134,7 +1136,7 @@ const C = {
       // markets: the markets a sender's alerts cover (empty = all). With a Market Focus set, a sender runs only when the focus is one of them.
       senders: [
         { name: 'LinkedIn', markets: [], from: 'jobalerts-noreply@linkedin.com', link: 'linkedin\\.com/(?:comm/)?jobs/view/(?:[^/?#]*-)?\\d{6,}' },
-        { name: 'Indeed', markets: [], from: 'donotreply@jobalert.indeed.com', link: 'indeed\\.com/(?:rc/clk|viewjob|pagead/clk)[^"\\s]*[?&]jk=[a-f0-9]{8,}' },
+        { name: 'Indeed', markets: [], from: 'donotreply@jobalert.indeed.com', link: 'indeed\\.com/(?:(?:rc/clk|viewjob|pagead/clk)[^"\\s]*[?&]jk=[a-f0-9]{8,}|pagead/clk[^"\\s]*[?&]ad=[A-Za-z0-9_-]{10,})' },   // sponsored jobs (ad ID, no job ID) too
         { name: 'GulfTalent', markets: ['UAE', 'Saudi Arabia', 'Qatar', 'Oman'], from: 'jobs@gulftalent.com', link: 'gulftalent\\.com/[a-z-]+/jobs/[a-z0-9-]+-\\d{4,}' },
         { name: 'Naukrigulf', markets: ['UAE', 'Saudi Arabia', 'Qatar', 'Oman'], from: 'myalerts@naukrigulf.com', link: 'naukrigulf\\.com/[^"\\s]*-jid-\\d+' },
         { name: 'Bayt', markets: ['UAE', 'Saudi Arabia', 'Qatar', 'Oman'], from: '', from_domain: 'bayt.com', link: 'bayt\\.com/[a-z-]+/(?:[a-z-]+/)?jobs?/[a-z0-9-]+-\\d{5,}' },

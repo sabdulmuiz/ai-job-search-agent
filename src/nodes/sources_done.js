@@ -206,8 +206,9 @@ const brokenNames = broken.map(b => 'source broken: ' + b);
 const summary = [
   `Sources: ${discovered.length} new roles passed on (${inPipeline} already in Pipeline, ${stats.duplicates || 0} duplicates merged).`,
   `Found: ${Object.entries(count).filter(([, v]) => v).map(([k, v]) => `${SRC_LABELS[k]} ${v}`).join(', ') || 'none'}.`,
-  `Emails ${stats.emails_new || 0} new of ${stats.emails || 0}${stats.alert_activations ? ` (${stats.alert_activations} "alert is now active" emails skipped)` : ''}.`,
-  stats.alert_roles || Object.keys(S.emailCount || {}).length ? `Alert emails by sender: ${Object.entries(S.emailCount || {}).map(([k, v]) => `${k} ${v == null ? 'not read (error)' : `${v} email${v === 1 ? '' : 's'}, ${(stats.alert_roles || {})[k] || 0} roles`}`).join('; ')}.` : '',
+  `Emails ${stats.emails_new || 0} new of ${stats.emails || 0}${stats.alert_activations ? ` (and ${stats.alert_activations} alert set-up emails, not counted as alerts; their jobs read)` : ''}.`,
+  stats.alert_roles || Object.keys(S.emailCount || {}).length ? `Alert emails by sender: ${Object.entries(S.emailCount || {}).map(([k, v]) => `${k} ${v == null ? 'not read (error)' : `${v} email${v === 1 ? '' : 's'}, ${(stats.alert_roles || {})[k] || 0} roles`}`
+    + ((stats.alert_setup || {})[k] ? ` (set-up emails ${(stats.alert_setup || {})[k]}, ${(stats.alert_setup_roles || {})[k] || 0} roles; not counted as alerts)` : '')).join('; ')}.` : '',
   stats.indeed_country ? `Indeed alert roles by country: ${Object.entries(stats.indeed_country).map(([k, v]) => `${k} ${v}`).join(', ')}.` : '',
   `LinkedIn pages: ${LIs.search || 0} searches, ${LIs.job || 0} job pages${LIs.gone_404 ? ` (${LIs.gone_404} gone: 404, posting removed)` : ''}${LIs.first_at ? ', first request ' + new Date(Date.parse(LIs.first_at) + 5 * 3600e3).toISOString().slice(11, 16) + ' local time' : ''}${LIs.stopped ? ', stopped: ' + LIs.stopped : ''}${LIs.spaced ? ', ' + LIs.spaced : ''}${LIs.search_skipped ? ', ' + LIs.search_skipped : ''}${LIs.first_blocked ? ', blocked on its first request' : ''}.`,
   `Full descriptions: ${descCount.full} of ${descCount.total} roles before Apify details.${queueTexts ? ` ${queueTexts} from the posting-text queue (Glassdoor or Indeed read outside the run).` : ''}${waitingBack ? ` ${waitingBack} roles not scored on an earlier run came back.` : ''}`,

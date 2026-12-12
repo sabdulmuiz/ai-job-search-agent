@@ -628,7 +628,7 @@ if (DP.enabled && !backlogRun()) {   // the evening backlog run makes no picks
   const TQ = DP.text_queue || {};
   const text_queue = TQ.enabled === false ? [] : all.filter(r => lc(clean(r.status)) === 'shortlisted' && !clean(r.applied) && r.has_text === false)
     .map(r => textQueueEntry({ ...r, job_link: cellOf(r.src, 'Job Link'), apply_link: cellOf(r.src, 'Apply Link'), linkedin_link: cellOf(r.src, 'LinkedIn URL') }, xlDate(CFG.today)));
-  // job-board roles that wait with no text (Glassdoor, Indeed alert roles) join the queue after the
+  // job-board roles that wait with no text join the queue after the
   // Shortlisted rows, at most source_max, in your markets; the reader saves the text under their srcQueueKey and the next run scores them
   if (TQ.enabled !== false && Number(TQ.source_max || 0) > 0) {
     const it = safe('Role Details Done', n => (n.first().json || {})._intake) || {}, sd = safe('Sources Done', n => n.first().json) || {};
@@ -641,7 +641,9 @@ if (DP.enabled && !backlogRun()) {   // the evening backlog run makes no picks
       seenQ.add(key);
       const since = Date.parse((w.waiting_since || CFG.today) + 'T00:00:00Z');
       text_queue.push({ id: key, company: coName(w.company), role: w.title, market: w.market, fit: '', added: w.waiting_since || CFG.today,
-        age_days: Number.isFinite(since) ? Math.round((Date.parse(CFG.today + 'T00:00:00Z') - since) / 864e5) : null, link, linkedin: '', reader: 'browser',
+        // a LinkedIn-only role goes to the signed-in readers (09:00 Chrome, then the 09:30 planner), never Playwright
+        age_days: Number.isFinite(since) ? Math.round((Date.parse(CFG.today + 'T00:00:00Z') - since) / 864e5) : null,
+        link: /^src:linkedin:/.test(key) ? '' : link, linkedin: /^src:linkedin:/.test(key) ? link : '', reader: /^src:linkedin:/.test(key) ? 'chrome' : 'browser',
         uk: ukMarket(w.market), source: w.found_by || hostOf(link) });
     }
   }

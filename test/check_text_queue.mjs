@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { recheckDecision } from '../tools/uk_recheck_lib.mjs';
-import { leftToday, saveText, stopState, failState, stoppedFor, STOP_WORDS } from '../tools/text_queue.mjs';
+import { leftToday, saveText, stopState, failState, stoppedFor, STOP_WORDS, READERS, SQLITE } from '../tools/text_queue.mjs';
+import { execFileSync } from 'node:child_process';
 import { packGate } from '../tools/pack_gate.mjs';
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
@@ -150,6 +151,42 @@ const B = R('build_run_output.js'), PF = R('picks_file.js');
 ok(/srcQueueKey\(u\)\)/.test(B) && /source_max/.test(B) && /src_texts/.test(R('pick_texts_known.js')) && /queuedText/.test(R('sources_done.js')),
   'queue: waiting Glassdoor and Indeed roles join the queue and their text comes back to the next run');
 ok(/uk_code_check: v\('UK Code Check'\)/.test(R('_helpers.js')) && /!v\('UK Code Check'\)/.test(R('_helpers.js')), 'pipeline.json: a pending UK row keeps its UK Code Check label');
+
+// ---- 12 Dec 2026 (fix c): the planner, a third reader ----
+{
+  const queue = { rows: [
+    { id: '901', reader: 'chrome', linkedin: 'https://www.linkedin.com/jobs/view/1/', link: '', uk: true },
+    { id: '902', reader: 'browser', link: 'https://www.glassdoor.co.uk/job-listing/j?jl=1010000000002' },
+    { id: '903', reader: 'browser', link: 'https://example.test/jobs/3' }] };
+  const jd = 'GTM automation role. '.repeat(30);
+  let st = failState({ date: 'x', read: 0, by: {} }, '902', 'challenge page');
+  const ids = r => leftToday({ queue, store: {}, state: st, reader: r }).map(q => q.id).join(',');
+  ok(READERS.includes('planner') && ids('planner') === ids('chrome') && ids('planner') === '901,902', 'planner: lists the same signed-in entries as chrome (LinkedIn, and a Glassdoor page the browser reader failed on)');
+  const r = saveText({ store: {}, state: st, id: '901', text: jd, from: 'planner' });
+  ok(r.store['id:901'].from === 'planner' && r.state.by.planner === 1 && r.state.read === 1, 'planner: save stores the text like chrome and counts toward the shared cap');
+  ok(leftToday({ queue, store: {}, state: { ...st, read: 25 }, reader: 'planner' }).length === 0, 'planner: the shared daily cap of 25 applies');
+  const sp = stopState(st, 'LinkedIn warning', 'planner');
+  ok(stoppedFor(sp, 'planner') && !stoppedFor(sp, 'chrome') && ids('chrome') === '901,902' && leftToday({ queue, store: {}, state: sp, reader: 'planner' }).length === 0
+    && leftToday({ queue, store: {}, state: sp, reader: 'chrome' }).length === 2, 'planner: its stop is its own (Chrome and the browser reader go on)');
+  const sc = stopState(st, 'CAPTCHA', 'chrome');
+  ok(leftToday({ queue, store: {}, state: sc, reader: 'planner' }).length === 2, 'planner: a Chrome stop at 09:00 leaves the planner free to read at 09:30');
+  const fp = failState(st, '901', 'page did not load', 'planner');
+  ok(leftToday({ queue, store: {}, state: fp, reader: 'planner' }).map(q => q.id).join(',') === '902' && leftToday({ queue, store: {}, state: fp, reader: 'chrome' }).length === 2,
+    'planner: a page it failed on is not offered to it again today (Chrome may still try it)');
+  let wall = false; try { saveText({ store: {}, state: st, id: '901', text: 'Sign in to see this job. Join now. '.repeat(12), from: 'planner' }); } catch { wall = true; }
+  ok(wall, 'planner: a sign-in page is not saved');
+  // the CLI from a plain shell (no Claude Code environment, PATH without Anaconda's sqlite3)
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'tqp-'));
+  fs.writeFileSync(path.join(d, 'text_queue.json'), JSON.stringify(queue)); fs.writeFileSync(path.join(d, 'pick_texts.json'), '{}'); fs.writeFileSync(path.join(d, 'jd.txt'), jd);
+  const cli = (...a) => { try { return { code: 0, out: execFileSync(process.execPath, ['tools/text_queue.mjs', ...a, '--dir', d], { env: { HOME: os.homedir(), PATH: '/usr/bin:/bin' }, stdio: ['ignore', 'pipe', 'pipe'] }).toString() }; }
+    catch (e) { return { code: e.status, out: String(e.stdout || '') + String(e.stderr || '') }; } };
+  const l = cli('list', '--reader', 'planner'), sv = cli('save', '901', path.join(d, 'jd.txt'), '--from', 'planner');
+  ok(SQLITE && /901\tchrome/.test(l.out) && (sv.code === 0 || /n8n run is going/.test(sv.out)) && (sv.code !== 0 || JSON.parse(fs.readFileSync(path.join(d, 'pick_texts.json'), 'utf8'))['id:901'].from === 'planner'),
+    `planner: list and save work from a plain shell (PATH /usr/bin:/bin; sqlite3 ${SQLITE || 'missing'})`);
+  cli('stop', 'warning (test)', '--reader', 'planner');
+  ok(cli('save', '901', path.join(d, 'jd.txt'), '--from', 'planner').code !== 0 && /STOPPED: planner: warning \(test\)$/m.test(cli('list', '--reader', 'chrome').out.split('\n')[0]), 'planner: after its stop the CLI refuses its saves; the stop names the planner only');
+  fs.rmSync(d, { recursive: true, force: true });
+}
 
 console.log(fails ? `\n${fails} FAILED` : '\nALL PASSED');
 process.exit(fails ? 1 : 0);
