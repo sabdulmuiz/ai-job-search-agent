@@ -90,7 +90,7 @@ ok(H.srcTextCheck({ title: 'Marketing Operations Manager', description: 'About t
 
 // ---- 8. short role titles and the length budget ----
 ok(H.shortRole('GTM Retention at VC backed Fashion Tech scaleup (£45-55k base, ~£70k OTE)') === 'GTM Retention' && H.shortRole('MEIAT - V.I.E. - Business Analyst') === 'Business Analyst'
-  && H.shortRole('Change Business Analyst.CXC - Lean Practice.41.Client Experience and Juniper Vale Group') === 'Change Business Analyst' && H.shortRole('Account Executive - £40,000 + OTE') === 'Account Executive'
+  && H.shortRole('Change Business Analyst.CXC - Lean Practice.41.Client Experience and Halcyon Markets Group') === 'Change Business Analyst' && H.shortRole('Account Executive - £40,000 + OTE') === 'Account Executive'
   && H.shortRole('Revenue Operations Analyst') === 'Revenue Operations Analyst' && H.shortRole('Financial Analyst - Operations') === 'Financial Analyst - Operations',
   'short role titles: no salary, brackets, client or internal codes');
 {
@@ -125,7 +125,7 @@ ok(!H.agencyWhy('Fable Consulting', 'Business Analyst', "We help our clients gro
 // ---- 7. contact titles ----
 {
   const w = (h, t = 'Business Analyst', tr = 'BA') => H.contactTeamWhy(h, t, tr);
-  ok(/not a hiring contact/.test(w('Naina R - Senior Sales Associate Hollowell Foods')) && /not a hiring contact/.test(w('Boutique Manager at Fable')), 'retail floor and store titles are never a contact');
+  ok(/not a hiring contact/.test(w('Naina R - Senior Sales Associate Cobalt Harbour')) && /not a hiring contact/.test(w('Boutique Manager at Fable')), 'retail floor and store titles are never a contact');
   ok(/names no function/.test(w('Priya Lindqvist - Director - Fable')) && !w('Priya Lindqvist - Director, Data Analytics - Fable'), 'a bare "Director" needs a function word that matches the role');
   ok(!w('Fatima Q - Senior HCM Specialist - Fable') && H.CONTACT_HR.test('Senior HCM Specialist') && !w('Juri G - Head of Data at Fable') && /not the role's team/.test(w('Lee K - Marketing Manager - Fable')),
     'HR and HCM titles pass as recruiter-type; "Head of Data" fits a BA role; marketing does not');

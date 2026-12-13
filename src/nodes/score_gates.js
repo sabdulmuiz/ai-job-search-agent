@@ -26,7 +26,10 @@ if (!out) {
 // the model sometimes puts fit_score, eligibility_flags, missing_info or contacts inside "criteria" instead of
 // beside it (Groq, 16 Nov). They are moved back out, so a flag such as "security clearance required" is never lost.
 out.postings = repairPostings(out.postings, CFG.rubric.map(k => k.key));   // a postings array split into pieces is folded back
-const LIFT = ['fit_score', 'fit_reason', 'eligibility_flags', 'missing_info', 'contacts', 'strengths', 'gaps'];
+const LIFT = ['fit_score', 'fit_reason', 'eligibility_flags', 'missing_info', 'contacts', 'strengths', 'gaps', ...UK_SOC_KEYS];
+// the UK code fields put beside the postings array instead of inside one posting (Stonebridge Capital,
+// 13 Dec: "code missing") go to the one posting that lacks them.
+liftUkSoc(out);
 const emptyish = v => v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length);
 for (const x of out.postings) {
   if (!x || !x.criteria || typeof x.criteria !== 'object') continue;
@@ -141,7 +144,7 @@ for (const p of s.postings) {
   const otherEmp = !agW ? otherEmployer(s.company, p.description) : '';
   if (otherEmp && tier === 'A') { tier = 'B'; model_note = [model_note, `Tier B at most: the posting's text names another employer (${otherEmp}), so ${s.company} looks like an agency or job board. Apply through ${otherEmp} if you can.`].filter(Boolean).join(' '); }
   else if (otherEmp) model_note = [model_note, `The posting's text names another employer (${otherEmp}): ${s.company} looks like an agency or job board.`].filter(Boolean).join(' ');
-  // placed with a client of the company (Calder Point's investment-bank BA): Tier B at most, with a note
+  // placed with a client of the company (Granite Arc's investment-bank BA): Tier B at most, with a note
   const clientQ = !agW && !otherEmp ? clientPlacement(p.description, s.company) : '';
   if (clientQ && tier === 'A') { tier = 'B'; model_note = [model_note, `Tier B at most: the posting places you with a client of ${s.company} ("${clientQ}"), so the real employer is not named.`].filter(Boolean).join(' '); }
   else if (clientQ) model_note = [model_note, `The posting places you with a client of ${s.company} ("${clientQ}"): the real employer is not named.`].filter(Boolean).join(' ');

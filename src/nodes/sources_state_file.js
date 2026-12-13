@@ -16,6 +16,9 @@ if (!CFG.dry_run) {
   state.waiting = [...((it.role_first || {}).waiting || []), ...(D.overflow || [])]
     .filter(w => { const k = keyOf(w); if (!k || seen.has(k)) return false; seen.add(k); return true; })
     .slice(0, (CFG.sources || {}).waiting_max || 300);
+  // the daily report reads the waiting list's size at the end of the run and the roles that aged out
+  const st = D.stats || {};
+  state.waiting_report = { date: CFG.today, run_id: CFG.run_id, waiting_end: state.waiting.length, aged_out: Number(st.waiting_aged_out || 0), aged_unread: Number(st.waiting_aged_unread || 0) };
 }
 const out = [{ json: { path: dir + '/sources_state.json' }, binary: { data: { data: Buffer.from(JSON.stringify(state)).toString('base64'), mimeType: 'application/json', fileName: 'sources_state.json' } } }];
 // the career-site trial's log, one JSON line per read (private/career_sites_trial_report.mjs reads it)

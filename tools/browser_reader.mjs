@@ -21,13 +21,17 @@ const args = process.argv.slice(2);
 const flag = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : d; };
 const dir = flag('--dir', process.env.AGENT_FILES_DIR || '');
 const sitesFile = flag('--sites', dir ? path.join(dir, 'browser_sites.json') : '');
-const outFile = flag('--out', dir ? path.join(dir, 'browser_jobs.json') : '');
+// --queue-only reads only the posting-text queue (no sites, no official data), after the morning
+// run has written today's text_queue.json (the 07:31 pass only ever saw yesterday's). It waits while an n8n run is going (the run
+// rewrites pick_texts.json at its end), reads nothing when the queue is not today's, and writes browser_queue.json, never browser_jobs.json.
+const QUEUE_ONLY = args.includes('--queue-only');
+const outFile = flag('--out', dir ? path.join(dir, QUEUE_ONLY ? 'browser_queue.json' : 'browser_jobs.json') : '');
 const only = (flag('--only', '') || '').toLowerCase();
 const maxDetails = Number(flag('--details', 4));
 if (!sitesFile || !outFile) { console.error('usage: node tools/browser_reader.mjs --dir <files folder> [--sites f] [--out f]'); process.exit(2); }
 // the daily official-data fetch (tools/uk_official_data.py --if-due) runs first, before the
 // 07:43 run, also while the agent is Paused (it fetches public data only); a failure is logged and never stops the reader.
-if (!args.includes('--no-official') && dir) {
+if (!args.includes('--no-official') && !QUEUE_ONLY && dir) {
   const py = new URL('./uk_official_data.py', import.meta.url).pathname;
   const r = (await import('node:child_process')).spawnSync('python3', [py, '--if-due', '--dir', dir], { encoding: 'utf8', timeout: 300000, env: { ...process.env, PATH: `/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:${process.env.PATH || ''}` } });
   console.log(`${new Date().toISOString()} ${((r.stdout || '') + (r.stderr || '')).trim().split('\n').slice(0, 8).join(' | ') || 'official data: no output'}`);
@@ -78,6 +82,7 @@ async function awake(where) {
 }
 let sites = [];
 try { sites = JSON.parse(fs.readFileSync(sitesFile, 'utf8')); } catch (e) { console.error(`no sites file (${sitesFile}): ${e.message}`); }
+if (QUEUE_ONLY) sites = [];
 if (only) sites = sites.filter(s => `${s.board} ${(s.companies || []).join(' ')}`.toLowerCase().includes(only));
 
 const CHALLENGE = /just a moment|attention required|access denied|are you a robot|security check|verify you are human|captcha|pardon our interruption|request unsuccessful|bot detection/i;
@@ -256,7 +261,18 @@ for (const s of sites) {
 // a block on a job board in chrome_hosts (Glassdoor, Indeed) does not stop the queue: that page and the rest of that
 // host's pages are marked failed for today (never retried here) and go to the signed-in Chrome read; a block anywhere else stops this reader.
 let qBrowser = browser;
-if (!args.includes('--no-queue') && dir && fs.existsSync(path.join(dir, 'text_queue.json'))) {
+let queueReady = true;
+if (QUEUE_ONLY && dir) {
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
+  const TQ0 = await import('./text_queue.mjs');
+  const busy = () => { if (!TQ0.SQLITE) return true; try { return Number(execFileSync(TQ0.SQLITE, [path.join(process.env.HOME, '.n8n/database.sqlite'), "select count(*) from execution_entity where status in ('running','new','waiting')"]).toString().trim()) > 0; } catch { return true; } };
+  for (let i = 0; i < 15 && busy(); i++) { console.log(`${new Date().toISOString()} queue-only: an n8n run is going, waiting 3 min`); await sleep(180000); }
+  const qd = (() => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'text_queue.json'), 'utf8')).date || ''; } catch { return ''; } })();
+  if (busy()) { queueReady = false; result.text_queue = { skipped: 'an n8n run was still going after 45 minutes' }; }
+  else if (qd !== today) { queueReady = false; result.text_queue = { skipped: `text_queue.json is from ${qd || 'no date'}, not today: the run has not written today's queue` }; }
+  if (!queueReady) console.log(`${new Date().toISOString()} queue-only: ${result.text_queue.skipped}`);
+}
+if (queueReady && !args.includes('--no-queue') && dir && fs.existsSync(path.join(dir, 'text_queue.json'))) {
   const TQ = await import('./text_queue.mjs');
   const qcfg = { daily_max: Number(((C.daily_picks || {}).text_queue || {}).daily_max || 25), gap: ((C.daily_picks || {}).text_queue || {}).gap_s || [10, 20],
     hosts: ((C.daily_picks || {}).text_queue || {}).chrome_hosts || TQ.QUEUE_DEFAULTS.chrome_hosts };
@@ -265,7 +281,7 @@ if (!args.includes('--no-queue') && dir && fs.existsSync(path.join(dir, 'text_qu
   const pF = path.join(dir, 'pick_texts.json'), sF = path.join(dir, 'text_queue_state.json');
   const queue = JSON.parse(fs.readFileSync(path.join(dir, 'text_queue.json'), 'utf8'));
   let store = JSON.parse(fs.existsSync(pF) ? fs.readFileSync(pF, 'utf8') : '{}'), state = TQ.stateOf(dir);
-  const left = TQ.leftToday({ queue, store, state, reader: 'browser', dailyMax: qcfg.daily_max, hosts: qcfg.hosts });
+  const left = TQ.leftToday({ queue, store, state, reader: 'browser', dailyMax: qcfg.daily_max, hosts: qcfg.hosts, closed: TQ.closedOf(dir) });
   result.text_queue = { asked: left.length, saved: 0, failed: [], stopped: TQ.stoppedFor(state, 'browser') || '', to_chrome: 0 };
   if (left.length && !qBrowser) qBrowser = await chromium.launch({ headless: true });
   for (const [k, q] of left.entries()) {

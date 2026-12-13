@@ -168,6 +168,7 @@ const srcDrop = c => {
   if ('link' in c && !String(c.link || '').trim() && !String(c.company_link || '').trim()) return 'no link';   // an opaque Google redirect
   if (/^https?:\/\//i.test(String(c.title).trim())) return 'link as title';
   if (ukHardHold(c.title, c.market)) return 'UK: medium-skilled title (job code)';   // never sponsorable for a new applicant
+  if (ukSeniorHold(c.title, c.market, null)) return 'UK: senior title';   // senior analyst titles wait for their text
   if (!srcTracks(c.title, c.market).length) return 'off-track';
   if (excludedTitle(c.title, c.market)) return 'excluded title';
   if (pmDreamHold(c.title, c.company)) return 'product manager (dream targets only)';   // score-v46

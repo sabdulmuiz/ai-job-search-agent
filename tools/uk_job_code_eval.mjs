@@ -2,7 +2,8 @@
 //   node tools/uk_job_code_eval.mjs [--labels <file>] [--md]
 // With a labelled file (default private/agent_inbox/uk_soc/labels_to_review.json) whose rows have a planner_label, it compares the
 // agent's label (the two model checks' result written by the run or the re-check) with the planner's, per label, and prints the one
-// number that must be zero: roles the planner labelled RQF 3-5 that the agent labelled Likely RQF 6. Until the planner's labels exist,
+// number that must be zero: roles the planner labelled RQF 3-5 that the agent passed on both checks (14 Dec: one-check passes
+// are reported on their own line). Until the planner's labels exist,
 // it runs layer 1 (the title classes, in code) over the title list from the request. --md prints a Markdown table for reports.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -19,9 +20,9 @@ const uksoc = R('_uksoc.js').split('\n').filter(l => l.startsWith('const UKSOC')
 const H = new Function('CFG', uksoc + '\n' + R('_helpers.js').split('\n').filter(l => !/^\/\/@/.test(l) && !/^const CFG\b/.test(l)).join('\n') + '\nreturn { ukTitleClass };')(C);
 
 const TITLES = { core: ['GTM Engineer', 'AI Automation Engineer', 'Forward Deployed Engineer', 'Solutions Engineer'],
-  hard_hold: ['Account Executive', 'Business Development Executive', 'Business Development Representative', 'SDR', 'BDR', 'Sales Executive', 'Graduate Sales Consultant', 'Customer Success Manager', 'Marketing Automation Specialist', 'Market Intelligence Analyst', 'Business Systems Analyst'],
+  hard_hold: ['Account Executive', 'Business Development Executive', 'Business Development Representative', 'SDR', 'BDR', 'Sales Executive', 'Graduate Sales Consultant', 'Customer Success Manager', 'Business Systems Analyst'],
   tsl: ['Data Analyst', 'Junior Data Analyst'],
-  mixed: ['Revenue Operations Associate', 'Sales Operations Analyst', 'Business Operations Analyst', 'Product Operations Analyst', 'Monetization Strategy & Operations Associate', 'An unknown title'],
+  mixed: ['Revenue Operations Associate', 'Sales Operations Analyst', 'Business Operations Analyst', 'Product Operations Analyst', 'Monetization Strategy & Operations Associate', 'An unknown title', 'Marketing Automation Specialist', 'Market Intelligence Analyst'],
   rqf6: ['Business Analyst (m/f/d)', 'Technical Business Analyst', 'Commercial Analyst', 'Pricing Analyst', 'Marketing Analyst', 'Strategy Consultant (m/f/d)', 'Associate Consultant', 'Associate Product Manager', 'Key Account Manager', 'Business Development Manager', 'Account Manager', 'Credit Risk Analyst'] };
 
 const table = (head, rows) => md
@@ -35,16 +36,18 @@ try { const j = JSON.parse(fs.readFileSync(file, 'utf8')); labelled = (j.rows ||
 const norm = s => { const t = String(s || '').toLowerCase(); return /rqf ?3|medium|3-5/.test(t) ? 'Likely RQF 3-5' : /shortage|tsl/.test(t) ? 'Shortage list lane' : /border/.test(t) ? 'Borderline' : /rqf ?6|degree/.test(t) ? 'Likely RQF 6' : String(s || '').trim(); };
 if (labelled.length) {
   const by = {};
-  let bad = 0;
+  let bad = 0, badOne = 0;   // must-be-zero counts passes on both checks; one-check passes are their own line
   for (const r of labelled) {
     const p = norm(r.planner_label), a = norm(r.label);
     const b = by[p] || (by[p] = { n: 0, right: 0 });
     b.n++; if (p === a) b.right++;
-    if (p === 'Likely RQF 3-5' && a === 'Likely RQF 6') bad++;
+    const one = r.one_check === true || /passes on one check/i.test(String(r.code_check || ''));
+    if (p === 'Likely RQF 3-5' && (a === 'Likely RQF 6' || a === 'Shortage list lane')) { if (one) badOne++; else bad++; }
   }
   console.log(`UK job code eval ${today}: ${labelled.length} roles the planner labelled (${path.relative(root, file)})`);
   console.log(table(['Planner label', 'Roles', 'Agent agrees', 'Share'], Object.entries(by).map(([k, v]) => [k, v.n, v.right, Math.round(100 * v.right / v.n) + '%'])));
-  console.log(`Must be zero: roles the planner labelled RQF 3-5 that the agent labelled Likely RQF 6: ${bad}`);
+  console.log(`Must be zero: roles the planner labelled RQF 3-5 that the agent passed on both checks: ${bad}`);
+  console.log(`Reported apart: roles the planner labelled RQF 3-5 that the agent passed on one check: ${badOne}`);
 } else {
   const rows = [];
   let right = 0, n = 0;

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { recheckDecision } from '../tools/uk_recheck_lib.mjs';
-import { leftToday, saveText, stopState, failState, stoppedFor, STOP_WORDS, READERS, SQLITE } from '../tools/text_queue.mjs';
+import { leftToday, saveText, stopState, failState, stoppedFor, STOP_WORDS, READERS, SQLITE, closeEntry, parseDrop } from '../tools/text_queue.mjs';
 import { execFileSync } from 'node:child_process';
 import { packGate } from '../tools/pack_gate.mjs';
 
@@ -164,7 +164,7 @@ ok(/uk_code_check: v\('UK Code Check'\)/.test(R('_helpers.js')) && /!v\('UK Code
   ok(READERS.includes('planner') && ids('planner') === ids('chrome') && ids('planner') === '901,902', 'planner: lists the same signed-in entries as chrome (LinkedIn, and a Glassdoor page the browser reader failed on)');
   const r = saveText({ store: {}, state: st, id: '901', text: jd, from: 'planner' });
   ok(r.store['id:901'].from === 'planner' && r.state.by.planner === 1 && r.state.read === 1, 'planner: save stores the text like chrome and counts toward the shared cap');
-  ok(leftToday({ queue, store: {}, state: { ...st, read: 25 }, reader: 'planner' }).length === 0, 'planner: the shared daily cap of 25 applies');
+  ok(leftToday({ queue, store: {}, state: { ...st, read: 40 }, reader: 'planner' }).length === 0, 'planner: the shared daily cap of 40 applies');
   const sp = stopState(st, 'LinkedIn warning', 'planner');
   ok(stoppedFor(sp, 'planner') && !stoppedFor(sp, 'chrome') && ids('chrome') === '901,902' && leftToday({ queue, store: {}, state: sp, reader: 'planner' }).length === 0
     && leftToday({ queue, store: {}, state: sp, reader: 'chrome' }).length === 2, 'planner: its stop is its own (Chrome and the browser reader go on)');
@@ -186,6 +186,43 @@ ok(/uk_code_check: v\('UK Code Check'\)/.test(R('_helpers.js')) && /!v\('UK Code
   cli('stop', 'warning (test)', '--reader', 'planner');
   ok(cli('save', '901', path.join(d, 'jd.txt'), '--from', 'planner').code !== 0 && /STOPPED: planner: warning \(test\)$/m.test(cli('list', '--reader', 'chrome').out.split('\n')[0]), 'planner: after its stop the CLI refuses its saves; the stop names the planner only');
   fs.rmSync(d, { recursive: true, force: true });
+}
+
+// a closed queue entry leaves every list; the planner's drop folder is saved by the fix task
+{
+  const queue = { rows: [{ id: 'src:linkedin:4000000001', reader: 'chrome', company: 'Example Co', role: 'Revenue Associate' }, { id: '902', reader: 'chrome' }, { id: '903', reader: 'browser', link: 'https://jobs.example.com/1' }] };
+  const st = { date: '2026-12-13', read: 0, by: {}, stops: {}, failed: {} };
+  const closed = closeEntry({}, 'src:linkedin:4000000001', 'LinkedIn: No longer accepting applications', 'planner', '2026-12-13');
+  ok(leftToday({ queue, store: {}, state: st, reader: 'chrome', closed }).map(q => q.id).join() === '902' && leftToday({ queue, store: {}, state: st, reader: 'planner', closed }).map(q => q.id).join() === '902',
+    'closed: a closed entry is off the Chrome and planner lists');
+  const dr = parseDrop('URL: https://www.linkedin.com/jobs/view/4000000002/\r\nAbout the job\nWe are hiring.');
+  ok(dr.link === 'https://www.linkedin.com/jobs/view/4000000002/' && dr.text === 'About the job\nWe are hiring.', 'drop: first line "URL: <link>", then the job text');
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'tqd-')), drop = path.join(d, 'drop'), day = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
+  fs.mkdirSync(path.join(drop, day), { recursive: true });
+  fs.writeFileSync(path.join(d, 'text_queue.json'), JSON.stringify(queue)); fs.writeFileSync(path.join(d, 'pick_texts.json'), '{}');
+  fs.writeFileSync(path.join(drop, day, '902.txt'), 'URL: https://www.linkedin.com/jobs/view/4000000003/\n' + 'Revenue operations role with HubSpot reporting. '.repeat(12));
+  fs.writeFileSync(path.join(drop, day, 'src:linkedin:4000000001.txt'), 'URL: x\n' + 'text '.repeat(100));
+  const cli = (...a) => { try { return { code: 0, out: execFileSync(process.execPath, ['tools/text_queue.mjs', ...a, '--dir', d], { env: { HOME: os.homedir(), PATH: '/usr/bin:/bin' }, stdio: ['ignore', 'pipe', 'pipe'] }).toString() }; }
+    catch (e) { return { code: e.status, out: String(e.stdout || '') + String(e.stderr || '') }; } };
+  cli('closed', 'src:linkedin:4000000001', 'No longer accepting applications', '--reader', 'planner');
+  ok(!/src:linkedin:4000000001/.test(cli('list', '--reader', 'chrome').out), 'closed: the CLI keeps it off the list');
+  const r = cli('drop', '--drop', drop);
+  if (r.code === 3) ok(/n8n run is going/.test(r.out), 'drop: refused while a run is going (run going now)');
+  else {
+    const store = JSON.parse(fs.readFileSync(path.join(d, 'pick_texts.json'), 'utf8'));
+    ok(store['id:902'] && store['id:902'].from === 'planner' && /4000000003/.test(store['id:902'].link) && fs.existsSync(path.join(drop, day, 'done', '902.txt')) && !fs.existsSync(path.join(drop, day, '902.txt')),
+      'drop: a planner file is saved with --from planner and moved to done/');
+    ok(!store['id:src:linkedin:4000000001'] && fs.existsSync(path.join(drop, day, 'done', 'src:linkedin:4000000001.txt')), 'drop: a closed entry is moved to done/ and not saved');
+    ok(/1 of 2 saved; today 1 of/.test(r.out), 'drop: the count is printed');
+  }
+  fs.rmSync(d, { recursive: true, force: true });
+}
+// the browser reader's queue-only pass after the run
+{
+  const BR = fs.readFileSync(path.join(root, 'tools/browser_reader.mjs'), 'utf8'), INS = fs.readFileSync(path.join(root, 'tools/catchup/install_browser_reader.sh'), 'utf8');
+  ok(/QUEUE_ONLY \? 'browser_queue\.json'/.test(BR) && /if \(QUEUE_ONLY\) sites = \[\]/.test(BR) && /not today: the run has not written today's queue/.test(BR) && /closed: TQ\.closedOf\(dir\)/.test(BR),
+    'browser reader: --queue-only reads only today\'s queue, after the run, and leaves closed entries');
+  ok(/com\.jobsearchagent\.browserqueue/.test(INS) && /--queue-only/.test(INS) && /<integer>8<\/integer><key>Minute<\/key><integer>35/.test(INS), 'install: the 08:35 queue-only job');
 }
 
 console.log(fails ? `\n${fails} FAILED` : '\nALL PASSED');

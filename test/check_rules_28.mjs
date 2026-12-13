@@ -15,7 +15,7 @@ const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAIL ') + msg); if (!
 const H = new Function('$', read('_helpers.js') + '\n' + read('_inbox.js') +
   '\nreturn { firstNote, firstNotes, proofFor, otherProof, posterCopies, massPosting, agencyWhy, ibTable, inboxContext, inboxMatch };')(dollar);
 
-// ---- 4. the follow-ups page: the proof point is never dropped (the Marlow Robotics 59 shape: title plus proof just over 300) ----
+// ---- 4. the follow-ups page: the proof point is never dropped (the Elmstead Insights 59 shape: title plus proof just over 300) ----
 {
   const pp = C.fallback_proof, proofs = Object.values(pp);
   const hasProof = t => proofs.some(p => t.includes(p));

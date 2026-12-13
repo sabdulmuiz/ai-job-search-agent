@@ -23,7 +23,7 @@ ok(!!qLine && !uk.includes('account executive') && ['account manager', 'account 
   'Indeed: the SALES queries go only on the UAE and Saudi Arabia turns; the UK turn never asks Account Executive (12 Dec 2026: its own list)');
 ok(uk === I.uk_queries && uae.length === I.queries.length && I.max_results === 60 && I.est_usd_per_run === 0.033,
   'Indeed: same max_results and cost per run; the UK turn asks the UK list (12 Dec 2026)');
-ok(/query: JSON\.stringify\(indeedQ\(market\)\)/.test(plan) && /const fq = indeedQ\(market\)/.test(plan), 'Plan Sources uses the per-market queries for Indeed and its fallback');
+ok(/query: JSON\.stringify\(indeedRun\(market\)\)/.test(plan) && /const fq = indeedQ\(market\)/.test(plan) && /indeedQ\(market\), n = /.test(plan), 'Plan Sources uses the per-market queries for Indeed and its fallback');
 const s2 = AP.searches.find(s => s.name === 'Sales2');
 ok(!!s2 && !!s2.retired && /\.filter\(x => !x\.retired\)/.test(plan), 'Sales2 is marked retired and Plan Sources never runs a retired search');
 const runs = AP.searches.filter(s => !s.retired).flatMap(s => s.markets.map(m => s.name + ' ' + m));

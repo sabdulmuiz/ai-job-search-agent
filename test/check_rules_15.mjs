@@ -28,7 +28,7 @@ ok(nl.length <= 300 && nl.includes('Senior Revenue Operations & Commercial Excel
   'a note over 300 characters cuts the title at " (" only, never at "." or " - "');
 const pipeT = H.firstNote('GTM Systems Analyst | Remote UK', 'Acme', 'GTM');
 ok(pipeT.includes('the GTM Systems Analyst | Remote UK role') || pipeT.includes('the GTM Systems Analyst role'), 'a " | " title is kept whole when it fits, else cut at " | "');
-const codeNote = H.firstNote('Change Business Analyst.CXC - Lean Practice.41.Client Experience and Juniper Vale Group of the Retail Banking Division', 'Harbor Bank', 'BA');
+const codeNote = H.firstNote('Change Business Analyst.CXC - Lean Practice.41.Client Experience and Halcyon Markets Group of the Retail Banking Division', 'Harbor Bank', 'BA');
 ok(/the Change Business Analyst role at Harbor Bank\. .+ What/.test(codeNote) && !/CXC|\.41/.test(codeNote) && codeNote.length <= 300,
   'night 2: a posting code ("Analyst.CXC", ".41.") is cut: "Change Business Analyst", proof point kept');
 const mixed = H.firstNote('Business Analyst - nova.ai & Internal Operations.CXC - Lean.41.Client Group', 'Northmove Partners', 'BA');

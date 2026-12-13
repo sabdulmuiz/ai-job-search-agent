@@ -138,10 +138,14 @@ if (AP.enabled && U && U.usageCycle) {
   // the SALES queries only on the turns of sales_query_markets (SALES is Gulf only)
   // the UK has its own list (uk_queries)
   const indeedQ = market => market === 'UK' && (I.uk_queries || []).length ? I.uk_queries : (I.queries || []).filter(q => !(I.sales_queries || []).includes(q) || (I.sales_query_markets || []).includes(market));
+  // the actor returned nothing for 25 searches in one run (60 roles for 11 on 11 Dec), so a run
+  // sends at most max_queries (12); a longer list goes round by day (the core lane first on day 0), every title within a few days
+  const indeedRun = market => { const q = indeedQ(market), n = Number(I.max_queries || 12); if (q.length <= n) return q;
+    const off = (Math.floor(xlDate(today)) * n) % q.length; return [...q, ...q].slice(off, off + n); };
   for (const [market, code] of pick) {
     if (indeedLeft < I.est_usd_per_run) { notes.push(`Apify Indeed: budget left $${Math.max(0, indeedLeft).toFixed(3)}, ${market} skipped`); continue; }
     plan.apify.push({ kind: 'indeed', market, actor: I.actor, label: `Indeed ${market}`, est_usd: I.est_usd_per_run,
-      input: { query: JSON.stringify(indeedQ(market)), country: code, postedDays: (fs0i[`Apify Indeed ${market}`] ? (A.catchup_days || 7) : I.days), maxResults: I.max_results, sort: 'date', incrementalMode: I.incremental !== false, stateKey: `job-agent-${lc(code)}`,
+      input: { query: JSON.stringify(indeedRun(market)), country: code, postedDays: (fs0i[`Apify Indeed ${market}`] ? (A.catchup_days || 7) : I.days), maxResults: I.max_results, sort: 'date', incrementalMode: I.incremental !== false, stateKey: `job-agent-${lc(code)}`,
         descriptionFormat: 'text', descriptionMaxLength: 6000, compact: false } });
     indeedLeft -= I.est_usd_per_run; headroom -= I.est_usd_per_run;
   }

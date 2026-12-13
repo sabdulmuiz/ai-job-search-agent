@@ -626,19 +626,22 @@ if (DP.enabled && !backlogRun()) {   // the evening backlog run makes no picks
   // every open Shortlisted row whose text the agent does not have goes to text_queue.json (Picks File) for
   // the browser reader and the fix task; a UK one with no label yet is labelled "not checked yet (posting text pending)"
   const TQ = DP.text_queue || {};
-  const text_queue = TQ.enabled === false ? [] : all.filter(r => lc(clean(r.status)) === 'shortlisted' && !clean(r.applied) && r.has_text === false)
+  // a UK row that stays senior under the UK senior-title rule is left out of the queue (a Senior analyst row is kept)
+  const text_queue = TQ.enabled === false ? [] : all.filter(r => lc(clean(r.status)) === 'shortlisted' && !clean(r.applied) && r.has_text === false && !ukSeniorHold(r.role, r.market, null))
     .map(r => textQueueEntry({ ...r, job_link: cellOf(r.src, 'Job Link'), apply_link: cellOf(r.src, 'Apply Link'), linkedin_link: cellOf(r.src, 'LinkedIn URL') }, xlDate(CFG.today)));
   // job-board roles that wait with no text join the queue after the
   // Shortlisted rows, at most source_max, in your markets; the reader saves the text under their srcQueueKey and the next run scores them
+  let src_capped = 0;
   if (TQ.enabled !== false && Number(TQ.source_max || 0) > 0) {
     const it = safe('Role Details Done', n => (n.first().json || {})._intake) || {}, sd = safe('Sources Done', n => n.first().json) || {};
     const pool = [...(((it.role_first || {}).waiting) || []), ...(sd.overflow || [])], seenQ = new Set();
     for (const w of pool) {
-      if (text_queue.filter(q => q.source).length >= Number(TQ.source_max)) break;
       if (!w || String(w.description || '').length >= 300 && !w.alert_only) continue;
       const link = [w.link, w.li_link].find(u => srcQueueKey(u)) || '', key = srcQueueKey(link);
       if (!key || seenQ.has(key) || !w.market || w.market === 'Other' || !inFocus(w.market)) continue;
       seenQ.add(key);
+      // roles past source_max are counted (src_capped) for the daily report, not queued
+      if (text_queue.filter(q => q.source).length >= Number(TQ.source_max)) { src_capped++; continue; }
       const since = Date.parse((w.waiting_since || CFG.today) + 'T00:00:00Z');
       text_queue.push({ id: key, company: coName(w.company), role: w.title, market: w.market, fit: '', added: w.waiting_since || CFG.today,
         // a LinkedIn-only role goes to the signed-in readers (09:00 Chrome, then the 09:30 planner), never Playwright
@@ -708,7 +711,7 @@ if (DP.enabled && !backlogRun()) {   // the evening backlog run makes no picks
       .slice(0, Number((CFG.uk_job_code || {}).borderline_list_max ?? 3)).map(h => ({ company: coName(h.company), role: h.role, fit: h.uk_fit, job_link: h.job_link, codes: (h.uk || {}).codes || [], why: (h.uk || {}).why || '',
         question: 'which occupation code would you use for this role?' })),
     uk_held: Object.entries(allHolds.filter(h => h.stage === 'uk job code').reduce((a, h) => { const k = /^UK: borderline/.test(h.reason) ? 'borderline' : /medium-skilled/.test(h.reason) ? 'rqf3_5' : 'pay'; a[k] = (a[k] || 0) + 1; return a; }, {})).map(([kind, n]) => ({ kind, n })),
-    tailor_top_n: Number(DP.tailor_top_n || 10), company_limit_blocked: pick_stats.blocked, picks, skipped_no_text: noText.map(r => ({ id: r.id, company: r.company, role: r.role, fit: r.fit })), cand_texts, text_queue };
+    tailor_top_n: Number(DP.tailor_top_n || 10), company_limit_blocked: pick_stats.blocked, picks, skipped_no_text: noText.map(r => ({ id: r.id, company: r.company, role: r.role, fit: r.fit })), cand_texts, text_queue, text_queue_src_capped: src_capped };
 }
 // Runs columns for Market focus (B3), the candidate list (C8), the budget guard (C1), the backlog (E) and stopped runs (A1)
 run.mode = backlogRun() ? 'backlog' : run.mode;
@@ -725,4 +728,11 @@ run.note = [CFG.power === 'battery' ? 'started on battery' : '', runFocus() ? ru
 // every Shortlisted row after this run (new rows included, rows it closes left out)
 const shortlisted = shortlistedRows([...readRows('Read Pipeline'), ...pipeline_rows], new Set(expired.map(e => String(e.id))), pick_next);
 const pipeline_all = pipelineRows([...readRows('Read Pipeline'), ...pipeline_rows], Object.fromEntries(expired.map(e => [String(e.id), 'Expired'])));   // 3 Dec eve: pipeline.json
-return [{ json: { write: CFG.write_enabled, uk_official: UKOFF, strengths_gaps, pick_stats, shortlisted, pipeline_all, out_follow: F.out_follow, alumni_searches: CFG.write_enabled ? alumni_searches : [], expired, posting_closed, li_links, pick_updates, fit_updates, uk_updates, picks, picks_file, followups, pipeline_rows, outreach_rows, targets_update, targets_new, hold_rows: holds, holds_update: CFG.write_enabled ? holds_update : [], run_row: run, runs_backfill } }];
+// UK rows of this run whose job code check did not finish (posting text pending left out):
+// the 09:00 report (picks file) and the summary email's first line give the count, so a broken check is never only "2 roles ready"
+const ukRS = ((safe('Rescore Done', n => n.first().json) || {}).rescored || []);
+const ukNF = [...roles, ...ukRS].filter(x => x && x.uk && x.uk.label === 'unchecked' && !x.uk.text_pending);
+const ukAll = [...roles, ...ukRS].filter(x => x && x.uk && x.uk.label && !x.uk.text_pending);
+const uk_not_finished = { n: ukNF.length, of: ukAll.length, rows: ukNF.slice(0, 20).map(x => ({ company: coName(x.company || ''), role: x.role || x.title || '', why: String(x.uk.why || '').slice(0, 160) })) };
+if (picks_file) picks_file.uk_not_finished = uk_not_finished;
+return [{ json: { write: CFG.write_enabled, uk_official: UKOFF, uk_not_finished, strengths_gaps, pick_stats, shortlisted, pipeline_all, out_follow: F.out_follow, alumni_searches: CFG.write_enabled ? alumni_searches : [], expired, posting_closed, li_links, pick_updates, fit_updates, uk_updates, picks, picks_file, followups, pipeline_rows, outreach_rows, targets_update, targets_new, hold_rows: holds, holds_update: CFG.write_enabled ? holds_update : [], run_row: run, runs_backfill } }];

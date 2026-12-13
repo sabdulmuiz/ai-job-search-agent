@@ -56,6 +56,7 @@ node test/check_rules_28.mjs | grep -iE '^FAIL|PASSED|FAILED'
 node test/check_rules_29.mjs | grep -iE '^FAIL|PASSED|FAILED'
 node test/check_rules_30.mjs | grep -iE '^FAIL|PASSED|FAILED'
 node test/check_rules_31.mjs | grep -iE '^FAIL|PASSED|FAILED'
+node test/check_rules_33.mjs | grep -iE '^FAIL|PASSED|FAILED'
 node test/check_calibration.mjs | grep -iE '^FAIL|PASSED|FAILED'
 node test/check_browser_wake.mjs | grep -iE '^FAIL|PASSED|FAILED'
 # the UK job code check

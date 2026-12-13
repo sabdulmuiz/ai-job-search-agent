@@ -29,7 +29,7 @@ const cutFor = r => blockedTarget(r) ? Math.min(recentCut, CFG.blocked_recheck_d
 const targets = readRows('Read Target Companies');
 const handledLinks = new Set();
 const pipeByCompany = new Map();   // Pipeline links and roles per company: those postings are not added again
-const pipeRolesByKey = new Map();  // Pipeline roles by dupCoKey ("Kestrel Labs" = "Brightwater Data")
+const pipeRolesByKey = new Map();  // Pipeline roles by dupCoKey ("Kestrel Labs" = "Northgate Systems")
 const lastAgent = new Map();       // latest agent research per company (Pipeline rows with a Run ID, Holds)
 const skipCompany = new Map();     // Rejected / Withdrawn recently
 const activeByCompany = new Map(); // Pipeline rows that are not closed (closed_statuses): one active role per company
@@ -136,7 +136,7 @@ targets.forEach((r, idx) => {
   const tracks = tracksForFit(cellOf(r, 'Track Fit', 'Track'));   // Multiple or empty = all; GTM also brings SALES
   const seen = [toMs(cellOf(r, 'Last Researched')), lastAgent.get(normName(company))].filter(Number.isFinite);
   const last_ms = seen.length ? Math.max(...seen) : NaN;
-  // a row the job sources added carries the agent's Job Link too (Wolseley, Fallowmere ... were taken as your own links)
+  // a row the job sources added carries the agent's Job Link too (Wolseley, Kingsmoor Data ... were taken as your own links)
   const agentRow = /added by the agent from (discovery|job sources)/i.test(cellOf(r, 'Notes')) && !/\bmy link\b/i.test(cellOf(r, 'Notes'));
   const sourceRow = /added by the agent from job sources/i.test(cellOf(r, 'Notes'));   // a role-first company
   const c = {
@@ -489,6 +489,9 @@ if (RF.enabled && srcRoles.length) {
     if (market === 'Other') { bumpRf('outside your markets'); continue; }
     const ukH = ukHardHold(d.title, market);   // UK job code, layer 1 (the title)
     if (ukH) { bumpRf('UK: medium-skilled title (job code)'); holdR(d, 'uk job code', ukH + '.'); continue; }
+    // UK senior titles held here; a senior analyst title with no text yet waits for Filter Postings
+    const usH = ukSeniorHold(d.title, market, String(d.description || '').length >= 300 ? d.description : null);
+    if (usH) { bumpRf('UK: senior title'); holdR(d, 'filter', usH + '.'); continue; }
     if (FOCUS && market !== FOCUS) { bumpRf('other market (focus ' + FOCUS + ')'); rfWaiting.push({ ...d, description: String(d.description || '').slice(0, 4000), waiting_since: d.waiting_since || CFG.today }); continue; }
     if (d.date_ms == null || !d.date_trusted) { bumpRf('date unknown'); holdR(d, 'filter', `Date unknown: check yourself (${d.date_source || 'no date shown'}).`); continue; }
     if ((CFG.started_ms - d.date_ms) / 864e5 > CFG.freshness_days) { bumpRf('too old'); holdR(d, 'filter', `Too old (posted ${new Date(d.date_ms).toISOString().slice(0, 10)}).`); continue; }

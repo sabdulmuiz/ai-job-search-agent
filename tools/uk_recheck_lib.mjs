@@ -33,19 +33,13 @@ export function recheckDecision(H, { title, company = '', text, salary, location
     g.uk.label = 'unchecked'; g.uk.why = H.UK_TEXT_PENDING || 'posting text pending'; g.uk.not_pick = true; g.uk.text_pending = true;
     return out('unchecked', g.uk, 'not checked yet (posting text pending)');
   }
+  // pass when one check clears; withdrawn only when both checks gave a valid answer and neither clears;
+  // Borderline otherwise (ukGate / ukLabel decide). Neither check run yet (the model allowance): nothing decided.
+  if (!l2 && !l3) { const g0 = H.ukGate(p, null, 90, { skipped: 'not run yet' }); g0.uk.label = 'unchecked'; g0.uk.why = 'checks not run yet (allowance)'; g0.uk.not_pick = true; return out('unchecked', g0.uk, g0.uk.why); }
   const g = H.ukGate(p, l2 || {}, 90, l3 || { skipped: 'the second check gave no answer' });
   const uk = g.uk;
   if (uk.label === 'unchecked') return out('unchecked', uk, uk.why);
-  if (uk.label === 'rqf3_5') {
-    // withdraw only when both layers give an RQF 3-5 or ineligible code outside the shortage list lane
-    const a3 = uk.l3;
-    if (!a3 || !a3.valid) { uk.label = 'unchecked'; uk.why = `second check could not run (${a3 ? a3.why : 'no answer'})`; uk.not_pick = true; return out('unchecked', uk, uk.why); }
-    if (lvl(H, a3.code) === 'rqf6' || H.ukTslCode(a3.code)) {
-      uk.label = 'borderline'; uk.codes = [...new Set([uk.code, a3.code])]; uk.why = `the two checks disagree on the level (${uk.code} and ${a3.code})`;
-      return out('borderline', uk, uk.why);
-    }
-    return out('withdraw', uk, `both checks RQF 3-5 (${uk.code} / ${a3.code})`, withdrawNote(uk.code));
-  }
+  if (uk.label === 'rqf3_5') return out('withdraw', uk, uk.why, withdrawNote(uk.code));
   if (uk.label === 'borderline' || uk.label === 'pending') { if (uk.label === 'pending') uk.label = 'borderline'; return out('borderline', uk, uk.why); }
   // likely RQF 6 or the shortage list lane: the pay rule (top of the stated base under £33,400 or under the code's minimum)
   if (uk.pay && (uk.pay.top < (H.CFG_PAY_FLOOR || 33400) || (uk.min_pay && uk.pay.top < uk.min_pay)))

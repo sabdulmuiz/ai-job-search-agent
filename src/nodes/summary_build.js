@@ -34,6 +34,9 @@ const parts = [];
 // Market focus line; "X roles ready to apply (target Y)"; the candidates the planner reviews at 09:30
 const FOC = runFocus(), PS = B.pick_stats || {}, TGT = PS.target || appsTarget();
 const ready = picks.filter(p => p.provisional).length;
+// more than 2 UK rows whose job code check did not finish come first, in the subject too
+const UKNF = B.uk_not_finished || { n: 0 }, ukBroken = Number(UKNF.n) > 2;
+if (ukBroken) parts.push(`<p style="color:#b00"><b>UK job code check did not finish on ${UKNF.n} of ${UKNF.of} UK roles: they cannot be picks until it does.</b> ${(UKNF.rows || []).slice(0, 8).map(r => hx(r.company) + ' (' + hx(r.why) + ')').join('; ')}</p>`);
 if (FOC) parts.push(`<p><b>Market focus is set to ${hx(FOC)} on the Dashboard; set it to All markets to go back.</b></p>`);
 parts.push(`<h3>${ready} roles ready to apply (target ${TGT})</h3><p>Provisional until the planner's review (09:30); packs follow at 11:15 for the final list. ${picks.length} candidates in all${PS.filled_80_84 ? `, ${PS.filled_80_84} filled from 80-84` : ''}.`
   + (picks.length < (PS.need || 0) ? ` Short: only ${picks.length} of ${PS.need} candidates found${FOC ? ' in ' + hx(FOC) : ''}${Number(run.topup_rounds) ? ` after ${run.topup_rounds} top-up round(s)` : ''}.` : '') + '</p>');
@@ -76,4 +79,4 @@ parts.push(`<p style="color:#666">Run ${hx(run.run_id || CFG.run_id)}: ${hx(run.
 const drafts = (B.outreach_rows || []).length;
 const n = (k, w) => `${k} ${w}${k === 1 ? '' : 's'}`;
 // the subject gives the backups too ("8 picks + 2 backups")
-return msg(`Job agent, ${dayName(CFG.today)}${FOC ? ` [${FOC} focus]` : ''}: ${ready} roles ready to apply (target ${TGT}), ${n(newRows.length, 'new role')}, ${n(drafts, 'draft')}`, parts.join('\n'));
+return msg(`Job agent, ${dayName(CFG.today)}${FOC ? ` [${FOC} focus]` : ''}: ${ukBroken ? `UK check not finished on ${UKNF.n} roles, ` : ''}${ready} roles ready to apply (target ${TGT}), ${n(newRows.length, 'new role')}, ${n(drafts, 'draft')}`, parts.join('\n'));

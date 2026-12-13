@@ -38,7 +38,7 @@ Private values (your profile, target lists, the run-link token, your e-mail addr
 | `llm.temperature_score` | `0` | scoring: no randomness, so the same posting gets the same points |
 | `llm.seed_score` | `7` | fixed seed for scoring, sent to slots with seed: true (Groq honours it on a best-effort basis) |
 | `llm.score_desc_chars` | `6000` | characters of each description sent for scoring (responsibilities and requirements: usefulText) |
-| `prompt_versions` | `{ score: 'score-v51', outreach: 'outreach-v24' }` | bump when you edit a prompt or the scoring rules |
+| `prompt_versions` | `{ score: 'score-v53', outreach: 'outreach-v24' }` | bump when you edit a prompt or the scoring rules |
 | `calibration` | `{ learned_examples: [], version: '', max_examples: 8 }` |  |
 
 ### Caps (bounded daily batches, best candidates first)
@@ -187,7 +187,7 @@ Private values (your profile, target lists, the run-link token, your e-mail addr
 | `topup.minutes` | `30, minutes_big: 45` | top-up companies are left for the next run once the run has gone normal_minutes + this |
 | `topup.normal_minutes` | `50` | how long a normal run takes before the top-up companies start (07:43 -> about 08:35) |
 | `topup.companies_per_round` | `8` | deferred companies added per round |
-| `topup.roles_per_round` | `6` | extra waiting source roles scored per round |
+| `topup.roles_per_round` | `8` | extra waiting source roles scored per round (6 -> 8 on 14 Dec, night B3) |
 | `topup.yield_per_company` | `0.3` | expected new candidates per researched company (for deciding the rounds) |
 | `topup.yield_per_role` | `0.4` | expected new candidates per scored source role |
 | `topup.safety` | `1.25` | rounds go on until the estimate reaches the need x this (the estimate said 24, the run found 19) |
@@ -196,7 +196,7 @@ Private values (your profile, target lists, the run-link token, your e-mail addr
 
 | Setting | Value | What it does |
 |---|---|---|
-| `backlog_run` | `{ until: '2026-12-16', overdue_below: 20 }` | one more week |
+| `backlog_run` | `{ until: '2026-12-13', overdue_below: 20 }` |  |
 | `backlog_warn_days` | `5` | the summary warns when backlog_never stays above 0 this many runs in a row |
 
 ### Open check: before picks, each run re-reads the postings of open Pipeline rows: APPLY TODAY rows
@@ -299,11 +299,11 @@ Private values (your profile, target lists, the run-link token, your e-mail addr
 | `uk_job_code.sales_daily_max` | `2` | ranked last |
 | `uk_job_code.borderline_in_picks` | `0` | a Borderline role never counts in the daily picks |
 | `uk_job_code.borderline_list_max` | `3` | shown in today.md for your own call |
-| `uk_job_code.likely_min` | `0.7` | the duties check's lowest confidence for "Likely RQF 6" |
+| `uk_job_code.likely_min` | `0.7` | 14 Dec: a first-check confidence under this is named in the note (never blocks) |
 | `uk_job_code.strict_min` | `0.8` | core or mixed titles, a 3556 role, or a title whose ONS index entry is RQF 3-5 |
-| `uk_job_code.share_min` | `50` | the share of the posting's duties that must belong to the code |
+| `uk_job_code.share_min` | `50` | 14 Dec: a share of duties under this is named in the note (never blocks) |
 | `uk_job_code.second_check` | `true` | the independent second check (another model) before a UK role can be a pick |
-| `uk_job_code.second_check_min_fit` | `80` | ... for roles that could be picks (fit at least this) |
+| `uk_job_code.second_check_min_fit` | `80` | ... for roles that could be picks (fit at least this), and always when the first check's code does not clear (14 Dec) |
 | `uk_job_code.pay_floor` | `33400` | the general new-entrant salary floor (GBP a year, basic pay only) |
 | `uk_job_code.salary_minimum_note` | `true` | the pay notes replace uk_salary_check's two lines for UK roles with a code |
 | `uk_pay.soc_by_track` | `{ GTM: '3549', BA: '2431', STRAT: '2431', PRODUCT: '2132', S...` | when no title rule matches |
@@ -372,8 +372,8 @@ Private values (your profile, target lists, the run-link token, your e-mail addr
 | `discovery.tech_tilt_words` | `['AI-native', 'SaaS', 'fintech', 'tech', 'AI', 'payments']` | AI-native first |
 | `discovery.cut_order` | `['Market Intelligence', 'Automation Specialist', 'GTM Analys...` | the new titles are cut first; Business Analyst last; GTM Engineer and Revenue Operations never |
 | `sources.alert_full_chars` | `600` | an alert email card with at least this much text gives the role its posting text |
-| `sources.max_postings` | `120` | roles passed on to Intake per run after every filter, newest first |
-| `sources.waiting_max` | `300` | roles kept in the waiting list (not scored today, or past max_postings); each comes back while within freshness_days |
+| `sources.max_postings` | `250` | roles passed on to Intake per run after every filter, newest first (120 since 5 Dec 2026; 250 since 14 Dec, the user) |
+| `sources.waiting_max` | `400` | 300 -> 400 so a full max_postings day fits; C3: roles kept in the waiting list (not scored today, or past max_postings); each comes back while within freshness_days |
 | `sources.alerts.folder_id` | `''` | your Outlook "Job Alerts" folder (private/configure_workflow.mjs fills it); the search covers every folder too |
 | `sources.alerts.days` | `3` | emails read back this many days; each email is used once (its ID is kept for 14 days) |
 | `sources.alerts.catchup_days` | `7` | a sender skipped by the Market Focus is read back this many days on its first run after (each email still used once) |
@@ -389,7 +389,7 @@ Private values (your profile, target lists, the run-link token, your e-mail addr
 | `sources.apify.stop_usd` | `9.00` | every Apify run stops when the month's usage reaches this |
 | `sources.apify.company_search` | `{ enabled: true, max_jobs: 120, hours: 24, names_per_url: 10...` | 120 jobs, 100 names |
 | `sources.apify.details` | `{ actor: 'blueskyscraper~linkedin-job-details-scraper', acto...` | 25 a run since 5 Dec 2026 |
-| `sources.apify.indeed` | `{ actor: 'blackfalcondata~indeed-scraper', actor_id: 'CKxgUm...` | 2 countries a run (the focus country alone under a Market Focus) |
+| `sources.apify.indeed` | `{ actor: 'blackfalcondata~indeed-scraper', actor_id: 'CKxgUm...` | at most 12 searches a run (25 in one run gave 0 roles); a longer list goes round by day |
 | `sources.jsearch.per_day` | `6` | six a day (five UK searches and one Gulf search; 6 x 30 stays under month_cap) |
 | `sources.jsearch.month_cap` | `190` | no request once this many were made this month (a margin under 200) |
 | `sources.jsearch.searches` | | one request each a day; each takes the next title of its list in turn |

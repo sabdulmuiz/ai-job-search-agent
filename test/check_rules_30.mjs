@@ -80,7 +80,7 @@ ok(conn('Awake?', 1).some(c => c.node === 'Run Guard') && conn('Runs In Time?', 
 
 // ---- 3. backlog run one more week ----
 // the job script keeps no date of its own; the run guard reads backlog_run.until from Config (check_rules_31)
-ok(C.backlog_run.until === '2026-12-16' && !/2026-12-1\d/.test(fs.readFileSync(new URL('../tools/catchup/backlog_run.sh', import.meta.url), 'utf8')), 'backlog_run.until is 2026-12-16 in Config; the job script has no date of its own');
+ok(C.backlog_run.until < '2026-12-14' && !/2026-12-1\d/.test(fs.readFileSync(new URL('../tools/catchup/backlog_run.sh', import.meta.url), 'utf8')), 'backlog_run.until is past (backlog run off since 14 Dec); the job script has no date of its own');
 
 // ---- 8b. client placements: FDM-style still caught, the big consultancies never ----
 const HP = new Function('$', read('_helpers.js') + '\nreturn { clientPlacement, otherEmployer, consultingSkip, placementExempt };')(n => { if (n === 'Config') return one(C); throw new Error('x'); });

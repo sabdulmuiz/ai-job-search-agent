@@ -83,7 +83,7 @@ const C = {
     score_desc_chars: 6000,       // characters of each description sent for scoring (responsibilities and requirements: usefulText)
     max_tokens_draft: 1400
   },
-  prompt_versions: { score: 'score-v51', outreach: 'outreach-v24' },  // bump when you edit a prompt or the scoring rules
+  prompt_versions: { score: 'score-v53', outreach: 'outreach-v24' },  // bump when you edit a prompt or the scoring rules
   // learned examples for the scoring prompt, at most 8 one-line examples from your own decisions (planner
   // APPLY/SKIP reasons, roles applied to or left, outcomes). Filled privately by private/configure_workflow.mjs from
   // private/calibration/learned_examples.json, which private/calibrate.mjs refreshes on Sundays only when agreement improves and the
@@ -231,7 +231,7 @@ const C = {
       prefer: ['un plus', 'un atout', 'souhaité', 'souhaitable'] }
   },
   // a posting written in one of these languages (its common words outnumber English ones: at least min_hits, and
-  // ratio x the English count) is held as that language required, whatever it says about languages (BRIGHTWATER DATA 2, 19 Nov 2026)
+  // ratio x the English count) is held as that language required, whatever it says about languages (LARKSPUR HEALTH 2, 19 Nov 2026)
   languages_written: {
     min_hits: 12, ratio: 2,
     english: ['the', 'and', 'you', 'with', 'for', 'our', 'will', 'your', 'are', 'this', 'that', 'have', 'from', 'what', 'who', 'work', 'team', 'about'],
@@ -269,7 +269,7 @@ const C = {
       'Marketo': ['marketo'],
       'Microsoft Dynamics': ['dynamics 365', 'microsoft dynamics', 'dynamics crm']
     },
-    // requirements read as patterns (a sentence that is not nice-to-have). Years of quota sales or selling (Cobalt Harbour's
+    // requirements read as patterns (a sentence that is not nice-to-have). Years of quota sales or selling (Juniper Vale's
     // "at least 3 years of sales experience with a revenue quota"); sales operations, enablement and analytics years do not count.
     gap_patterns: {
       'quota sales experience': ['\\b\\d+\\s*\\+?\\s*(?:or more\\s+)?years?[\'\u2019]?\\s+(?:of\\s+)?(?:experience\\s+(?:in|of|with)\\s+)?(?:[a-z0-9-]+\\s+){0,3}?(?:sales|selling)\\b(?!\\s*(?:and\\s+marketing\\s+)?(?:operations|ops|enablement|analytics|analysis|support|strategy|engineering|engineer|systems|data|reporting|planning|finance|admin|excellence))',
@@ -388,7 +388,8 @@ const C = {
     // judge join the queue after the Shortlisted rows (LinkedIn ones go to the signed-in readers: the 09:00 review's Chrome, then the
     // 09:30 planner, reader "planner"); chrome_hosts: hosts whose page the signed-in readers may read when the logged-out reader could
     // not (a block there sets that host aside for the day instead of stopping the browser reader)
-    text_queue: { enabled: true, daily_max: 25, gap_s: [10, 20], uk_queue_max: 6, source_max: 10, chrome_hosts: ['glassdoor', 'indeed', 'bayt', 'gulftalent', 'naukrigulf'] }
+    // daily_max 25 -> 40, source_max 10 -> 20, linkedin_max: LinkedIn pages (signed-in readers) at most 30 of them a day
+    text_queue: { enabled: true, daily_max: 40, gap_s: [10, 20], uk_queue_max: 6, source_max: 20, linkedin_max: 30, chrome_hosts: ['glassdoor', 'indeed', 'bayt', 'gulftalent', 'naukrigulf'] }
   },
   // --- Top-up (2 Dec 2026, C3): when the carry-over pool and this run's expected new candidates fall short of the candidate list,
   //     the run takes more companies (the next deferred ones of the focus market, or the markets in priority order) and scores more
@@ -399,7 +400,7 @@ const C = {
     minutes: 30, minutes_big: 45, // top-up companies are left for the next run once the run has gone normal_minutes + this
     normal_minutes: 50,           // how long a normal run takes before the top-up companies start (07:43 -> about 08:35)
     companies_per_round: 8,       // deferred companies added per round
-    roles_per_round: 6,           // extra waiting source roles scored per round
+    roles_per_round: 8,           // extra waiting source roles scored per round (6 -> 8 on 14 Dec, night B3)
     yield_per_company: 0.3,       // expected new candidates per researched company (for deciding the rounds)
     yield_per_role: 0.4,          // expected new candidates per scored source role
     safety: 1.25                  // rounds go on until the estimate reaches the need x this (the estimate said 24, the run found 19)
@@ -408,7 +409,9 @@ const C = {
   //     research only (never researched first, then the oldest overdue), up to daily_company_cap; no alert mail, Apify, JSearch,
   //     LinkedIn search, discovery, top-up, open check, picks, inbox or summary email. Runs row mode "backlog". It stops once
   //     backlog_never is 0 and backlog_overdue is under overdue_below, or after `until`.
-  backlog_run: { until: '2026-12-16', overdue_below: 20 },   // one more week
+  // OFF by the user's choice: the LaunchAgent is unloaded and its plist moved to ~/.job-search-agent/off/, and until
+  // is past, so a kind=backlog call is refused too. To turn it back on: set a future until here, publish, then run tools/catchup/install_backlog_run.sh
+  backlog_run: { until: '2026-12-13', overdue_below: 20 },
   backlog_warn_days: 5,           // the summary warns when backlog_never stays above 0 this many runs in a row
   // --- Open check: before picks, each run re-reads the postings of open Pipeline rows: APPLY TODAY rows
   //     first, then rows that could be picked, then other Shortlisted rows, then Applied and later rows; the oldest check first.
@@ -608,7 +611,7 @@ const C = {
   // more words also counts ("EY-Parthenon", "Deloitte LLP", "PwC Middle East"). Add or remove firms here.
   client_placement_exempt: ['Accenture', 'EY', 'Ernst & Young', 'EY-Parthenon', 'McKinsey', 'BCG', 'Boston Consulting Group', 'Bain', 'Deloitte',
     'PwC', 'PricewaterhouseCoopers', 'KPMG', 'Oliver Wyman', 'Kearney', 'A.T. Kearney', 'Capgemini', 'IBM', 'IBM Consulting', 'Grant Thornton',
-    'BDO', 'Altman Solon', 'Konrad', 'Strategy&', 'Roland Berger', 'L.E.K. Consulting', 'Simon-Kucher', 'Baringa', 'Cognizant', 'Halcyon Markets Consulting'],
+    'BDO', 'Altman Solon', 'Konrad', 'Strategy&', 'Roland Berger', 'L.E.K. Consulting', 'Simon-Kucher', 'Baringa', 'Cognizant', 'Sablewood Tech Consulting'],
   task_job: {
     enabled: true,
     strong: ['\\bjob\\s+assistance(?:\\s+service)?\\b', '\\bhome[- ]based\\s+(?:\\w+\\s+)?tasks?\\b', '\\bregistration\\s+fees?\\b', '\\bprocessing\\s+fees?\\b',
@@ -734,11 +737,11 @@ const C = {
     sales_daily_max: 2,           // ranked last
     borderline_in_picks: 0,       // a Borderline role never counts in the daily picks
     borderline_list_max: 3,       // shown in today.md for your own call
-    likely_min: 0.7,              // the duties check's lowest confidence for "Likely RQF 6"
+    likely_min: 0.7,              // 14 Dec: a first-check confidence under this is named in the note (never blocks)
     strict_min: 0.8,              // core or mixed titles, a 3556 role, or a title whose ONS index entry is RQF 3-5
-    share_min: 50,                // the share of the posting's duties that must belong to the code
+    share_min: 50,                // 14 Dec: a share of duties under this is named in the note (never blocks)
     second_check: true,           // the independent second check (another model) before a UK role can be a pick
-    second_check_min_fit: 80,     // ... for roles that could be picks (fit at least this)
+    second_check_min_fit: 80,     // ... for roles that could be picks (fit at least this), and always when the first check's code does not clear (14 Dec)
     pay_floor: 33400,             // the general new-entrant salary floor (GBP a year, basic pay only)
     salary_minimum_note: true,    // the pay notes replace uk_salary_check's two lines for UK roles with a code
     // the Skills Classification Explorer API (personal key in the n8n credential "SSC Explorer API", on since 12 Dec); daily_max stays under its 100 a day
@@ -764,7 +767,8 @@ const C = {
       ['account management specialist|sales coordinator|sales administrator|account coordinator', 'hard_hold', ['3552']],
       ['saas sales|tech sales', 'hard_hold', ['3552'], { unless: ['manager'] }],
       ['partnerships executive|partnerships associate|partnership executive|partnership associate', 'hard_hold', ['3552']],
-      ['marketing automation|marketing executive|marketing coordinator|marketing assistant|growth hacker|crm coordinator|market intelligence', 'hard_hold', ['3554']],
+      // marketing automation and market intelligence (analyst) titles are mixed: both checks read their duties
+      ['marketing executive|marketing coordinator|marketing assistant|growth hacker|crm coordinator', 'hard_hold', ['3554'], { unless: ['marketing automation', 'market intelligence'] }],
       ['customer success|business systems analyst|business support|project support', 'hard_hold', ['3549']],
       ['sales solutions engineer', 'hard_hold', ['3552']],   // a sales role under an engineer title
       ['gtm engineer|go to market engineer|growth engineer|revenue engineer|revops engineer|revenue operations engineer|gtm systems engineer|ai automation engineer|automation engineer|automation developer|ai engineer|ai solutions engineer|ai agent engineer|agentic engineer|ai agents engineer|forward deployed engineer|solutions engineer|integration engineer|integrations engineer|workflow automation|ai implementation|ai operations engineer|low code developer|no code developer|low code|no code|n8n|zapier|make com|clay', 'core', ['2134', '2133', '2139'],
@@ -937,14 +941,14 @@ const C = {
                            'forward deployed', 'deployment strategist', 'recruiter', 'talent acquisition', 'talent partner',   // score-v19
                            'grad', 'architect',   // "Grad" = graduate programme; architect titles are not targeted
                            'leader', 'leaders',   // business development leader, team leader, practice leader
-                           'graduate associate', 'graduate associates', 'graduate analyst programme', 'graduate intake',   // graduate schemes (Northgate Systems)
+                           'graduate associate', 'graduate associates', 'graduate analyst programme', 'graduate intake',   // graduate schemes (Larkspur Health)
                            // BI roles are not a target (titles only; Power BI stays a skill)
                            'bi analyst', 'bi developer', 'bi engineer', 'bi specialist', 'bi lead', 'bi consultant', 'business intelligence', 'power bi developer',
                            'bi data analyst', 'bi reporting analyst', 'power bi analyst', 'reporting analyst', 'insights analyst',   // BI-adjacent, not targeted
                            // titles no longer targeted
                            'financial analyst', 'commercial finance', 'pricing manager', 'risk analyst', 'risk advisory', 'business systems analyst', 'technology consultant', 'technology analyst',
                            'junior data engineer', 'associate data engineer', 'analytics engineer', 'data associate', 'salesforce consultant', 'salesforce functional consultant', 'crm functional consultant',
-                           'hubspot consultant', 'crm consultant', 'deal desk', 'corporate development', 'deals analyst'],   // graduate schemes (Northgate Systems)
+                           'hubspot consultant', 'crm consultant', 'deal desk', 'corporate development', 'deals analyst'],   // graduate schemes (Larkspur Health)
   exclude_intake_year: true,      // a title naming a future year ("Technical Consultant 2027") is a graduate or intake scheme: dropped   // business development leader, team leader, practice leader: like head and director
   // a title with "engineer" is dropped unless it is one of these (whole words, brackets and punctuation ignored)
   engineer_titles_ok: ['gtm engineer', 'go to market engineer', 'go to market gtm engineer', 'gtm go to market engineer', 'revops engineer', 'revenue operations engineer',
@@ -1114,8 +1118,8 @@ const C = {
   sources: {
     enabled: true,
     alert_full_chars: 600,        // an alert email card with at least this much text gives the role its posting text
-    max_postings: 120,            // roles passed on to Intake per run after every filter, newest first
-    waiting_max: 300,             // roles kept in the waiting list (not scored today, or past max_postings); each comes back while within freshness_days
+    max_postings: 250,            // roles passed on to Intake per run after every filter, newest first (120 since 5 Dec 2026; 250 since 14 Dec, the user)
+    waiting_max: 400,             // 300 -> 400 so a full max_postings day fits; C3: roles kept in the waiting list (not scored today, or past max_postings); each comes back while within freshness_days
     // Role-first: each role is checked on its own (track, title rules, SDR/BDR, senior, market, freshness, US
     // residence, the UK sponsor check, the company's active role), ranked like Pipeline rows, and the best max_scored are scored
     // from their own text (no board or Google job search). New companies are added as Researched, outside the discovery cap.
@@ -1124,7 +1128,8 @@ const C = {
     // most contact_serper_cap a run; Tier B roles get no contact search (and no Hunter lookup).
     // reserve: the next roles with their text, scored in place of a chosen role that drops out before scoring
     // recruiter_fallback: the contact search also asks for recruiters; one is the contact only when no one in the team qualifies
-    role_first: { enabled: true, max_scored: 18, contact_serper_cap: 10, reserve: 5, recruiter_fallback: true },
+    // max_scored 18 -> 26, reserve 5 -> 6 (about 4,000 tokens and 100 s a scored role; inside stop_scoring_at)
+    role_first: { enabled: true, max_scored: 26, contact_serper_cap: 10, reserve: 6, recruiter_fallback: true },
     alerts: {
       enabled: true,
       folder_id: '',              // your Outlook "Job Alerts" folder (private/configure_workflow.mjs fills it); the search covers every folder too
@@ -1206,7 +1211,8 @@ const C = {
       // UK, UAE and Saudi Arabia in turn, each covered every day by the 3-day window
       // incremental mode off. With the UK run on every run under UK focus, the actor's incremental state left only the
       // postings added since the last run (4 Dec: 1 role, 5 Dec: 3, against 60 before). Repeats are dropped by the agent's own checks.
-      indeed: { actor: 'blackfalcondata~indeed-scraper', actor_id: 'CKxgUm9mncVkLYoP7', countries_per_run: 2, days: 3, max_results: 60, est_usd_per_run: 0.033, incremental: false,   // 2 countries a run (the focus country alone under a Market Focus)
+      indeed: { actor: 'blackfalcondata~indeed-scraper', actor_id: 'CKxgUm9mncVkLYoP7', countries_per_run: 2, days: 3, max_results: 60, est_usd_per_run: 0.033, incremental: false, max_queries: 12,   // at most 12 searches a run (25 in one run gave 0 roles); a longer list goes round by day
+          // 2 countries a run (the focus country alone under a Market Focus)
         countries: { UK: 'UK', UAE: 'AE', 'Saudi Arabia': 'SA' },
         queries: ['revenue operations', 'sales operations', 'crm analyst', 'business analyst', 'data analyst', 'strategy analyst', 'account manager', 'account executive',
           'marketing automation', 'ai automation', 'automation specialist', 'gtm analyst', 'market intelligence'],   // score-v46 (3 Dec 22:33, 22:51); max_results and the cost per run are unchanged

@@ -1,4 +1,4 @@
-// 3 Dec 2026 evening (Meadowlark AI, Outreach 83): a found contact must be shown at the role's company now.
+// 3 Dec 2026 evening (Riverbend Logistics, Outreach 83): a found contact must be shown at the role's company now.
 // Usage: node test/check_rules_16.mjs
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';

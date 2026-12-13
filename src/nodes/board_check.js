@@ -48,7 +48,7 @@ const tracks = Object.keys(CFG.tracks);
 // a consulting company's plain consultant / analyst / associate titles count (its Sector decides)
 const sectorBy = new Map(readRows('Read Target Companies').map(r => [normName(cellOf(r, 'Company')), cellOf(r, 'Sector')]));
 // a company's own tracks (Track Fit), as research uses them, so "a new matching role" means the same in both
-// (the board check flagged Stonebridge Capital's Product Manager roles, which research then counted off-track for a BA company)
+// (the board check flagged Glenwood Telecom's Product Manager roles, which research then counted off-track for a BA company)
 const fitBy = new Map(readRows('Read Target Companies').map(r => [normName(cellOf(r, 'Company')), tracksForFit(cellOf(r, 'Track Fit', 'Track'))]));
 const tracksOf = cos => { const t = [...new Set((cos || []).flatMap(c => fitBy.get(normName(c)) || []))]; return t.length ? t : tracks; };
 const hot = [], lists = new Map(), failed = [];
@@ -144,7 +144,7 @@ for (const [r, postings] of boardLists) {
   if (!SWP.enabled || !sw) continue;
   if (r.companies.map(c => runSkips.get(normName(c))).find(Boolean)) continue;
   const roles = postings.filter(p => p.posted != null && daysAgo(p.posted) <= Number(SWP.days || 30)
-    && titleTrack(p.title, tracksOf(r.companies), (r.companies || []).map(c => sectorBy.get(normName(c))).find(Boolean), marketInfo(p.location, p.remote).market) && !excludedTitle(lc(p.title), marketInfo(p.location, p.remote).market) && !ukHardHold(p.title, marketInfo(p.location, p.remote).market) && !pmDreamHold(p.title, r.companies) && !seniorHold(p.title, tracksOf(r.companies))
+    && titleTrack(p.title, tracksOf(r.companies), (r.companies || []).map(c => sectorBy.get(normName(c))).find(Boolean), marketInfo(p.location, p.remote).market) && !excludedTitle(lc(p.title), marketInfo(p.location, p.remote).market) && !ukHardHold(p.title, marketInfo(p.location, p.remote).market) && !ukSeniorHold(p.title, marketInfo(p.location, p.remote).market, null) && !pmDreamHold(p.title, r.companies) && !seniorHold(p.title, tracksOf(r.companies))
     && !unusable(p.title) && !pipeKnown.has(canonUrl(p.url)) && !pipeKnownIds.has(`${r.ats}:${lc(p.id)}`) && !pipeIds.has(lc(`${r.ats}:${r.slug}:${p.id}`))
     && ['', 'Other'].indexOf(marketInfo(p.location, p.remote).market) < 0
     && !adminHold(p.title) && !salesTrackHold(titleTrack(p.title, tracksOf(r.companies), '', marketInfo(p.location, p.remote).market), marketInfo(p.location, p.remote).market, p.title));   // the run would hold these

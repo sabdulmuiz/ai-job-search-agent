@@ -82,12 +82,12 @@ const overflow = fresh.slice(cap).map(m => { const d = toDisc(m); return { ...d,
 // roles an earlier run did not score ("Not scored today", kept in sources_state.json) come back while within
 // freshness_days and not in Pipeline; a role found again today keeps today's copy
 const seenKeys = new Set(discovered.flatMap(d => [canonUrl(d.link), d.li_link ? canonUrl(d.li_link) : ''].filter(Boolean)));
-let waitingBack = 0;
+let waitingBack = 0, waitingAged = 0, waitingAgedUnread = 0;   // roles that left the waiting list past freshness_days (unread: never had their text)
 for (const w of state.waiting || []) {
   if (!w || !w.link || seenKeys.has(canonUrl(w.link)) || (w.li_link && seenKeys.has(canonUrl(w.li_link)))) continue;
   // within freshness_days of its first-published date, or (no date shown) of the day it was found
   const since = w.date_ms != null ? w.date_ms : Date.parse((w.waiting_since || '') + 'T00:00:00Z');
-  if (!Number.isFinite(since) || (CFG.started_ms - since) / 864e5 > CFG.freshness_days) continue;
+  if (!Number.isFinite(since) || (CFG.started_ms - since) / 864e5 > CFG.freshness_days) { waitingAged++; if (!srcHasText(w)) waitingAgedUnread++; continue; }
   if ([w.link, w.li_link].filter(Boolean).some(u => pipeKey.get(srcJobKey(u)) || pipeKey.get(canonUrl(u)))) continue;
   const wq = !srcHasText(w) ? queuedText([w.link, w.li_link]) : null;   // a waiting role whose text the queue read
   if (wq) queueTexts++;
@@ -211,7 +211,7 @@ const summary = [
     + ((stats.alert_setup || {})[k] ? ` (set-up emails ${(stats.alert_setup || {})[k]}, ${(stats.alert_setup_roles || {})[k] || 0} roles; not counted as alerts)` : '')).join('; ')}.` : '',
   stats.indeed_country ? `Indeed alert roles by country: ${Object.entries(stats.indeed_country).map(([k, v]) => `${k} ${v}`).join(', ')}.` : '',
   `LinkedIn pages: ${LIs.search || 0} searches, ${LIs.job || 0} job pages${LIs.gone_404 ? ` (${LIs.gone_404} gone: 404, posting removed)` : ''}${LIs.first_at ? ', first request ' + new Date(Date.parse(LIs.first_at) + 5 * 3600e3).toISOString().slice(11, 16) + ' local time' : ''}${LIs.stopped ? ', stopped: ' + LIs.stopped : ''}${LIs.spaced ? ', ' + LIs.spaced : ''}${LIs.search_skipped ? ', ' + LIs.search_skipped : ''}${LIs.first_blocked ? ', blocked on its first request' : ''}.`,
-  `Full descriptions: ${descCount.full} of ${descCount.total} roles before Apify details.${queueTexts ? ` ${queueTexts} from the posting-text queue (Glassdoor or Indeed read outside the run).` : ''}${waitingBack ? ` ${waitingBack} roles not scored on an earlier run came back.` : ''}`,
+  `Full descriptions: ${descCount.full} of ${descCount.total} roles before Apify details.${queueTexts ? ` ${queueTexts} from the posting-text queue (Glassdoor or Indeed read outside the run).` : ''}${waitingBack ? ` ${waitingBack} roles not scored on an earlier run came back.` : ''}${waitingAged ? ` ${waitingAged} waiting roles passed ${CFG.freshness_days} days without being scored and left the list (${waitingAgedUnread} never had their text).` : ''}`,
   apifyMonth != null ? `Apify this month about $${apifyMonth.toFixed(2)} of $${(SRC.apify || {}).stop_usd} (stop).` : 'Apify usage not read.',
   `JSearch ${used} of ${J.month_cap} this month.`,
   ...AR.filter(r => r.kind === 'li_company' && r.ok).map(r => `Apify company search: ${r.n} roles returned, ${r.kept || 0} at the targets searched (${(P.company_search || {}).targets || 0} targets, ${(P.company_search || {}).extra || 0} of them not Google only but their careers check failed${(P.company_search || {}).left_out ? `, ${P.company_search.left_out} left out over max_names` : ''}; this cycle $${Number((st.company_usd || {}).usd || 0).toFixed(2)} of $${((SRC.apify || {}).budgets || {}).company_search || 0}).`),
@@ -231,4 +231,4 @@ const runStats = {
   ...Object.fromEntries((P.skipped_focus || []).filter(n => SRC_RUN_KEY[n]).map(n => [SRC_RUN_KEY[n], 'skipped (focus)'])),
   source_health: healthFlags.join('; ')   // not a Runs column: Build Run Output adds it to the Runs note
 };
-return [{ json: { discovered, overflow, holds, li_links, career_log: careerLog, stats: { ...stats, li: LIs, count, in_pipeline: inPipeline, desc: descCount, waiting_back: waitingBack, overflow: overflow.length }, run: runStats, state, apify_month: apifyMonth } }];
+return [{ json: { discovered, overflow, holds, li_links, career_log: careerLog, stats: { ...stats, li: LIs, count, in_pipeline: inPipeline, desc: descCount, waiting_back: waitingBack, overflow: overflow.length, waiting_aged_out: waitingAged, waiting_aged_unread: waitingAgedUnread }, run: runStats, state, apify_month: apifyMonth } }];

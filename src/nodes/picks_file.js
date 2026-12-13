@@ -46,7 +46,7 @@ const bin = (obj, fileName) => ({ data: { data: Buffer.from(JSON.stringify(obj, 
 const file = { ...B.picks_file, picks, cand_texts: undefined, text_queue: undefined };
 // the posting-text queue (rows whose text the agent does not have; tools/text_queue.mjs reads it)
 const tq = (B.picks_file.text_queue || []).filter(q => !(next['id:' + q.id] && String(next['id:' + q.id].jd || '').length >= minC));
-const tqOut = { json: { path: dir + '/text_queue.json', rows: tq.length }, binary: bin({ date: CFG.today, run_id: CFG.run_id, made: new Date().toISOString(), rows: tq }, 'text_queue.json') };
+const tqOut = { json: { path: dir + '/text_queue.json', rows: tq.length }, binary: bin({ date: CFG.today, run_id: CFG.run_id, made: new Date().toISOString(), rows: tq, src_capped: Number(B.picks_file.text_queue_src_capped || 0) }, 'text_queue.json') };
 const name = `picks_${CFG.today}.json`;
 return [...extraOut, { json: { path: dir + '/' + name, picks: picks.length, jd_short: picks.filter(p => p.jd_short).length }, binary: bin(file, name) },
   { json: { path: dir + '/pick_texts.json', entries: Object.keys(next).length }, binary: bin(next, 'pick_texts.json') }, tqOut];

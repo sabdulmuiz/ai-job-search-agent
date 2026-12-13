@@ -36,11 +36,11 @@ ok(sl[2].pick === 2, 'a mark this run gave is its number');
 ok(H.shortlistedRows(rows)[0].pick === 7, 'without the run\'s marks the cell is read as before');
 ok(/pick_next\.set\(String\(c\.id\), c\.next\)/.test(read('build_run_output.js')) && /shortlistedRows\([^\n]*, pick_next\)/.test(read('build_run_output.js')), 'Build Run Output passes this run\'s marks to shortlistedRows');
 
-// ---- 5. the contact's current company must be the company itself (Granite Arc vs Granite Arc Sport) ----
-const planetSport = { title: 'Angie Example - Head of Revenue Operations at Granite Arc Sport ...', subtitle: '', snippet: '' };
-ok(/current company shown as "Granite Arc Sport/.test(H.contactCompanyWhy(planetSport, 'Granite Arc')), 'a contact at Granite Arc Sport is refused for Granite Arc: ' + H.contactCompanyWhy(planetSport, 'Granite Arc'));
-ok(!H.worksAtNow({ title: 'Jo Example', subtitle: 'Recruiter · Granite Arc Sport' }, 'Granite Arc'), 'worksAtNow: a subtitle "Granite Arc Sport" is not Granite Arc (Hunter and alumni checks)');
-ok(H.contactCompanyWhy({ title: 'Jo Example - Head of Revenue Operations at Granite Arc' }, 'Granite Arc') === '', 'a contact at Granite Arc passes');
+// ---- 5. the contact's current company must be the company itself (Bramblecote vs Bramblecote Sport) ----
+const planetSport = { title: 'Angie Example - Head of Revenue Operations at Bramblecote Sport ...', subtitle: '', snippet: '' };
+ok(/current company shown as "Bramblecote Sport/.test(H.contactCompanyWhy(planetSport, 'Bramblecote')), 'a contact at Bramblecote Sport is refused for Bramblecote: ' + H.contactCompanyWhy(planetSport, 'Bramblecote'));
+ok(!H.worksAtNow({ title: 'Jo Example', subtitle: 'Recruiter · Bramblecote Sport' }, 'Bramblecote'), 'worksAtNow: a subtitle "Bramblecote Sport" is not Bramblecote (Hunter and alumni checks)');
+ok(H.contactCompanyWhy({ title: 'Jo Example - Head of Revenue Operations at Bramblecote' }, 'Bramblecote') === '', 'a contact at Bramblecote passes');
 ok(H.contactCompanyWhy({ title: 'Jo Example - Analyst at Corvid Group' }, 'Corvid Group Ltd') === '' && H.contactCompanyWhy({ title: 'Jo Example - Analyst at Harbour Labs Ltd' }, 'Harbour Labs') === '', 'legal suffixes either way still pass');
 ok(H.contactCompanyWhy({ title: 'Jo Example - Analyst at Harbour Labs UK | Ex-Brightwave' }, 'Harbour Labs') === '', 'a place word and a tagline after a bar still pass');
 ok(H.worksAtNow({ title: 'Jo Example', subtitle: 'Sales Lead · Harbour Labs Limited' }, 'Harbour Labs'), 'worksAtNow: "Harbour Labs Limited" is Harbour Labs');

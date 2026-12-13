@@ -288,7 +288,7 @@ ok(/language: Arabic required \("Fluent Arabic is required for this role"\)/.tes
 // --- model slots and fallback
 ok(/parse failed \(groq/.test(reason('Oasis Ops', 'scoring')) && !/gemini/.test(reason('Oasis Ops', 'scoring')), 'invalid JSON from Groq: held as parse failed; Gemini is not used for scoring (C3)');
 ok(/score: openai\/gpt-oss-120b \(groq\).*draft: gemini/.test(by('Mirage Data')['Agent Version']), 'Groq 429 retried on Groq and scored; Groq bad draft -> Gemini drafted (C3: Gemini for drafts only); Agent Version shows both');
-ok(/^score-v51\/outreach-v2[3-9]; score: openai\/gpt-oss-120b \(groq\); draft: openai\/gpt-oss-120b \(groq\)/.test(by('Falcon Analytics')['Agent Version']), 'default (B5): Groq scores and drafts, Gemini is the fallback; prompt versions recorded');
+ok(/^score-v5[2-9]\/outreach-v2[3-9]; score: openai\/gpt-oss-120b \(groq\); draft: openai\/gpt-oss-120b \(groq\)/.test(by('Falcon Analytics')['Agent Version']), 'default (B5): Groq scores and drafts, Gemini is the fallback; prompt versions recorded');
 ok(run.llm_calls === llmRuns && run.llm_fallbacks === 1, `LLM calls counted (${run.llm_calls}, ${run.llm_fallbacks} fallbacks)`);
 // --- your Job Links and the Pipeline check
 ok(run.job_links_in === 8 && run.job_links_already_handled === 1, `Job Links: ${run.job_links_in} in, ${run.job_links_already_handled} already in Pipeline`);
@@ -368,8 +368,11 @@ if (mode !== 'empty' && pipe.some(r => r.Company === 'Camden Automation' || hold
   ok(/UK job code \(likely\): 2134 [^,]+, RQF 6\+\. Likely RQF 6: two checks agree \('design and build automated workflows in n8n and Python'\)/.test(gtm.Notes || '') && !/Salary below the Skilled Worker/.test(gtm.Notes || ''),
     'UK job code: the Notes line quotes the duty; the old UK salary line is gone');
   const all = holds.filter(h => h.company === 'Camden Automation').map(h => h.reason).join(' || ');
-  ok(/UK: likely a medium-skilled occupation \(SOC 3549 [^,]+, RQF 3-5\)/.test(all) && !pipe.some(r => r.Company === 'Camden Automation' && r.Role === 'Revenue Operations Analyst'),
-    'UK job code: duties of 3549 are held as likely medium-skilled');
+  // the first check alone never holds; the 3549 role waits for the second check, and here the
+  // one-active-role rule holds it first (Camden's GTM Engineer is kept). Held either way, never in Pipeline.
+  ok((/UK: likely a medium-skilled occupation \(SOC 3549 [^,]+, RQF 3-5\)/.test(all) || /Revenue Operations Analyst|Another role at Camden Automation is active/.test(all))
+    && !pipe.some(r => r.Company === 'Camden Automation' && r.Role === 'Revenue Operations Analyst'),
+    'UK job code: the role whose first check gave 3549 never reaches Pipeline (held by the second check or the active-role rule)');
   ok(!pipe.some(r => r.Company === 'Camden Automation' && r.Role === 'Marketing Executive'), 'UK job code: a marketing executive title never reaches Pipeline');
   ok(pipe.filter(r => r.Market !== 'UK').every(r => !r['UK Skill Level'] && !r['UK Job Code']), 'UK job code: other markets\' rows leave the five columns empty');
 } else if (mode !== 'empty') ok(false, 'UK job code: Camden Automation was not researched in the test run');

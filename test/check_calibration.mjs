@@ -53,9 +53,9 @@ const prompt = cfg => new Function('$', '$input', read('build_scoring_prompt.js'
 ok(!/LEARNED EXAMPLES/.test(prompt(C)), 'no examples: no block');
 const withEx = prompt({ ...C, calibration: { ...C.calibration, learned_examples: ['"Ops Analyst" (BA): about 70 or below (Tier B) - mostly order administration'], version: 'cal-1' } });
 ok(/LEARNED EXAMPLES[^\n]*never change the rules/.test(withEx) && /- "Ops Analyst"/.test(withEx), 'examples: one block, marked as calibration only');
-ok(C.calibration.learned_examples.length === 0 && C.prompt_versions.score === 'score-v51', 'the repo Config ships no examples');
+ok(C.calibration.learned_examples.length === 0 && C.prompt_versions.score === 'score-v53', 'the repo Config ships no examples');
 const C2 = new Function('$input', '$execution', '$now', '$', 'Date', read('config.js').replace("calibration: { learned_examples: [], version: ''", "calibration: { learned_examples: ['x'], version: 'cal-2'"))(one({ mode: 'live' }), { mode: 'production' }, $now, () => one({}), Date)[0].json;
-ok(C2.prompt_version.startsWith('score-v51+cal-2/'), 'with examples the prompt version names them');
+ok(C2.prompt_version.startsWith('score-v53+cal-2/'), 'with examples the prompt version names them');
 
 // ---- 11 Dec 2026: calibration between Sundays (made-up rows) ----
 {

@@ -87,8 +87,8 @@ ok(p1.mail.length === 6 && /from%2FemailAddress%2Faddress%20eq%20'jobalerts-nore
 ok(liRuns.length === 2 && liRuns.reduce((n, r) => n + r.input.startUrls.length, 0) === 21 && liRuns[0].actor === 'alfalfa~linkedin-jobs-scraper' && liRuns[0].input.titleInclude.includes('revenue operations')
   && liRuns.every(r => r.input.maxJobs * r.input.startUrls.length * 0.0003 <= 0.17), 'Apify LinkedIn: all 21 live alert searches (two runs; Sales2 UK retired 4 Dec; 12 Dec 2026: four UK job code searches, G13 and B15 Gulf only), titles on your tracks, within the day\'s share of $2.50');
 ok(p1.apify.filter(a => a.kind === 'indeed').length === 2 && ['UK', 'UAE', 'Saudi Arabia'].includes(p1.apify.find(a => a.kind === 'indeed').market) && p1.apify.find(a => a.kind === 'indeed').input.incrementalMode === false
-  && p1.apify.find(a => a.kind === 'indeed').input.postedDays === 3 && (q => q.length === (p1.apify.find(a => a.kind === 'indeed').market === 'UK' ? C.sources.apify.indeed.uk_queries.length : 13))(JSON.parse(p1.apify.find(a => a.kind === 'indeed').input.query)),
-  'Apify Indeed: two countries a run (UK, UAE, Saudi Arabia in turn), 3 days, incremental mode off (5 Dec 2026), several queries');
+  && p1.apify.find(a => a.kind === 'indeed').input.postedDays === 3 && (q => q.length === (p1.apify.find(a => a.kind === 'indeed').market === 'UK' ? Math.min(12, C.sources.apify.indeed.uk_queries.length) : Math.min(12, 13)))(JSON.parse(p1.apify.find(a => a.kind === 'indeed').input.query)),
+  'Apify Indeed: two countries a run (UK, UAE, Saudi Arabia in turn), 3 days, incremental mode off (5 Dec 2026), several queries, at most 12 a run (13 Dec 2026)');
 ok(p1.jsearch.length === 6 && p1.jsearch.filter(j => j.country === 'gb').length === 5 && /\/search-v2\?query=.*country=gb&language=en&date_posted=today/.test(p1.jsearch[0].url), 'JSearch: six a day (five UK, one Gulf; 5 Dec 2026), country set, English, today');
 ok(p1.li.search_left === 12 && p1.li.job_left === 20, 'LinkedIn: 12 search pages and 20 job pages a day');
 const p2 = await plan({}, 9), p2b = await plan({}, 8.98);
@@ -258,7 +258,7 @@ ok(rdd.length === 2 && filled.description.length > 300 && !filled.alert_only && 
   ok(/max_scored/.test(I) && /'not scored'/.test(I) && /srcPriority/.test(I) && /Not scored today/i.test(I), 'Intake ranks source roles, scores the top max_scored and holds the rest as "Not scored today"');
   ok(/link\('Intake', 'Role Details'\)/.test(Bd) && /link\('Role Details Done', 'Any Pending\?'\)/.test(Bd) && /link\('Role First\?', 'Role-first Posters', 0\)/.test(Bd) && /link\('UK Second Check\?', 'Role-first Contact\?', 1\)/.test(Bd) && /link\('UK Check Gates', 'Role-first Contact\?'\)/.test(Bd),
     'wiring: details after Intake; posters before scoring; one capped search after it');
-  ok(C.sources.role_first.max_scored === 18 && C.sources.role_first.contact_serper_cap === 10 && C.sources.linkedin.job_pages === 20, 'Config: 18 scored, 10 contact searches, 20 job pages');
+  ok(C.sources.role_first.max_scored === 26 && C.sources.role_first.contact_serper_cap === 10 && C.sources.linkedin.job_pages === 20, 'Config: 26 scored (14 Dec), 10 contact searches, 20 job pages');
   ok(C.sources.apify.budgets.linkedin_details === 2 && C.sources.apify.stop_usd === 9 && C.sources.apify.details.max_per_run === 25
     && Math.floor((C.sources.apify.budgets.linkedin_details / 30) / C.sources.apify.details.est_usd_per_job) === 16,
     'Apify details: $2.00 a month and 25 a run since 5 Dec 2026 (about 16 roles a day); the $9.00 stop caps the month');

@@ -119,6 +119,11 @@ for (const p of s.postings) {
   const ukH = ukHardHold(p.title, job_market);
   if (ukH && !p.pinned) { holdOnce(p, 'uk job code', ukH + '.', 'uk_job_code'); continue; }
   if (ukH) mi.note = [mi.note, ukH + ': your own Job Link, kept.'].filter(Boolean).join(' ');
+  // a UK senior title is held before the job code check; a senior analyst title asking 3 years or less is kept
+  const usH = ukSeniorHold(p.title, job_market, String(p.description || ''), { pinned: p.pinned });
+  if (usH) { holdOnce(p, 'filter', usH + '.', 'uk_senior'); continue; }
+  const usK = ukSeniorKept(p.title, job_market, String(p.description || ''));
+  if (usK) mi.note = [mi.note, usK + '.'].filter(Boolean).join(' ');
   if (stHold && !p.pinned) { holdOnce(p, 'filter', stHold, 'sales_outside_gulf'); continue; }
   if (stHold) mi.note = [mi.note, stHold.replace(/\.$/, '') + ': your own Job Link, kept.'].filter(Boolean).join(' ');
   // a remote role limited to the US, a US state or US places needs US residence: held. So is a Remote or Other
